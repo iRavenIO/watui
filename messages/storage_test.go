@@ -154,3 +154,21 @@ func TestMarkMessagesRead(t *testing.T) {
 		t.Fatalf("marked unread: %d, want 1", u)
 	}
 }
+
+func TestMergeChat(t *testing.T) {
+	db := MessageDatabase{}
+	db.Init()
+	db.AddChat(Chat{Id: "31600@s.whatsapp.net", Name: "Sam", LastMessage: 10})
+	db.AddMessage(Message{Id: "1", ChatId: "31600@s.whatsapp.net", Text: "hi Sam", FromMe: true, Timestamp: 10}, false)
+	db.AddChat(Chat{Id: "987@lid", Name: "Sam", LastMessage: 20})
+	db.AddMessage(Message{Id: "2", ChatId: "987@lid", ContactId: "987@lid", Text: "hey!", Timestamp: 20}, true)
+	db.MergeChat("987@lid", "31600@s.whatsapp.net")
+	chats := db.GetChatIds()
+	if len(chats) != 1 || chats[0].Id != "31600@s.whatsapp.net" || chats[0].Unread != 1 || chats[0].LastMessage != 20 {
+		t.Fatalf("chats after merge: %+v", chats)
+	}
+	msgs := db.GetMessages("31600@s.whatsapp.net")
+	if len(msgs) != 2 || msgs[1].Id != "2" || msgs[1].ChatId != "31600@s.whatsapp.net" {
+		t.Fatalf("messages after merge: %+v", msgs)
+	}
+}

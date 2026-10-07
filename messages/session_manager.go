@@ -273,6 +273,7 @@ func (sm *SessionManager) loadRecentChats() {
 		}
 	}
 
+	sm.mergeHiddenIdChats()
 	sm.uiHandler.SetChats(sm.db.GetChatIds())
 	if addedChats > 0 {
 		sm.uiHandler.PrintText(fmt.Sprintf("Loaded %d chats", addedChats))
@@ -845,6 +846,33 @@ func (sm *SessionManager) searchAll(query string) {
 // FormatSearchHit is set by the UI to render one search result.
 var FormatSearchHit = func(chat string, m Message) string { return chat + ": " + m.Text }
 
+// canonical turns a hidden WhatsApp id (@lid) into the phone-number id when
+// WhatsApp has told us which number it belongs to.
+func (sm *SessionManager) canonical(jid types.JID) types.JID {
+	if jid.Server != types.HiddenUserServer || sm.client == nil || sm.client.Store == nil || sm.client.Store.LIDs == nil {
+		return jid
+	}
+	pn, err := sm.client.Store.LIDs.GetPNForLID(context.Background(), jid.ToNonAD())
+	if err != nil || pn.IsEmpty() {
+		return jid
+	}
+	return pn.ToNonAD()
+}
+
+// mergeHiddenIdChats folds chats stored under a hidden id (from before the
+// number was known) into the phone-number chat of the same person.
+func (sm *SessionManager) mergeHiddenIdChats() {
+	for _, c := range sm.db.GetChatIds() {
+		jid, err := types.ParseJID(c.Id)
+		if err != nil || jid.Server != types.HiddenUserServer {
+			continue
+		}
+		if pn := sm.canonical(jid); pn != jid {
+			sm.db.MergeChat(c.Id, pn.String())
+		}
+	}
+}
+
 // Chats returns the known chats, newest activity first.
 func (sm *SessionManager) Chats() []Chat { return sm.db.GetChatIds() }
 
@@ -1065,7 +1093,7 @@ func (eh *eventHandler) Handle(evt interface{}) {
 		if v.IsFromMe {
 			// Your phone read these messages.
 			if v.Type == types.ReceiptTypeRead || v.Type == types.ReceiptTypeReadSelf {
-				if eh.sm.db.MarkMessagesRead(v.Chat.String(), v.MessageIDs) {
+				if eh.sm.db.MarkMessagesRead(eh.sm.canonical(v.Chat).String(), v.MessageIDs) {
 					eh.sm.uiHandler.SetChats(eh.sm.db.GetChatIds())
 				}
 			}
@@ -1079,12 +1107,12 @@ func (eh *eventHandler) Handle(evt interface{}) {
 		case types.ReceiptTypeRead, types.ReceiptTypePlayed:
 			st = StatusRead
 		}
-		if st != StatusNone && eh.sm.db.SetStatus(v.MessageIDs, st) && v.Chat.String() == eh.sm.currentReceiver {
+		if st != StatusNone && eh.sm.db.SetStatus(v.MessageIDs, st) && eh.sm.canonical(v.Chat).String() == eh.sm.currentReceiver {
 			eh.sm.uiHandler.NewScreen(eh.sm.getMessages(eh.sm.currentReceiver))
 		}
 	case *events.MarkChatAsRead:
 		// A chat was marked read or unread on another device.
-		eh.sm.db.SetChatMarkedUnread(v.JID.String(), !v.Action.GetRead())
+		eh.sm.db.SetChatMarkedUnread(eh.sm.canonical(v.JID).String(), !v.Action.GetRead())
 		eh.sm.uiHandler.SetChats(eh.sm.db.GetChatIds())
 	case *events.Connected:
 		eh.sm.StatusChannel <- StatusMsg{true, nil}
@@ -1147,6 +1175,8 @@ func (eh *eventHandler) handleHistorySync(evt *events.HistorySync) {
 		if err != nil {
 			continue
 		}
+		chatJID = eh.sm.canonical(chatJID)
+		chatID = chatJID.String()
 
 		chatName := conv.GetName()
 		if chatName == "" {
@@ -1216,6 +1246,10 @@ func (eh *eventHandler) messageFromInfo(info types.MessageInfo, raw *waProto.Mes
 		return Message{}, false
 	}
 
+	// The same person can arrive under their phone number or their hidden
+	// WhatsApp id (@lid); use the phone number so they stay one chat.
+	info.Chat = eh.sm.canonical(info.Chat)
+	info.Sender = eh.sm.canonical(info.Sender)
 	chatID := info.Chat.String()
 	if chatID == "" {
 		return Message{}, false

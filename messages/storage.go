@@ -505,3 +505,57 @@ func (md *MessageDatabase) SetStatus(ids []string, st MessageStatus) bool {
 	}
 	return changed
 }
+
+// MergeChat moves everything stored under chat "from" into chat "to" and
+// removes "from": the same person seen under two ids.
+func (md *MessageDatabase) MergeChat(from, to string) {
+	if from == to {
+		return
+	}
+	md.touch()
+	md.messageLock.Lock()
+	moved := md.messages[from]
+	for i := range moved {
+		moved[i].ChatId = to
+		if moved[i].ContactId == from {
+			moved[i].ContactId = to
+		}
+		md.messagesById[moved[i].Id] = moved[i]
+	}
+	have := map[string]bool{}
+	for _, m := range md.messages[to] {
+		have[m.Id] = true
+	}
+	merged := md.messages[to]
+	for _, m := range moved {
+		if !have[m.Id] {
+			merged = append(merged, m)
+		}
+	}
+	sort.SliceStable(merged, func(i, j int) bool { return merged[i].Timestamp < merged[j].Timestamp })
+	md.messages[to] = merged
+	delete(md.messages, from)
+	md.messageLock.Unlock()
+
+	md.chatLock.Lock()
+	defer md.chatLock.Unlock()
+	src, ok := md.chats[from]
+	if !ok {
+		return
+	}
+	dst, ok := md.chats[to]
+	if !ok {
+		dst = src
+		dst.Id = to
+	} else {
+		dst.Unread += src.Unread
+		if src.LastMessage > dst.LastMessage {
+			dst.LastMessage = src.LastMessage
+		}
+		if dst.Name == "" {
+			dst.Name = src.Name
+		}
+	}
+	md.chats[to] = dst
+	delete(md.chats, from)
+}
