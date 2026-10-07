@@ -10,6 +10,7 @@ import (
 
 	"codeberg.org/tslocum/cbind"
 	"github.com/gdamore/tcell/v2"
+	"github.com/mattn/go-runewidth"
 	"github.com/normen/whatscli/config"
 	"github.com/normen/whatscli/messages"
 	"github.com/rivo/tview"
@@ -28,6 +29,8 @@ var treeView *tview.TreeView
 var textInput *tview.InputField
 var topBar *tview.TextView
 var infoBar *tview.TextView
+var preview *tview.TextView // what is being typed, shaped, when it is Persian
+var gridLayout *tview.Grid
 
 var chatRoot *tview.TreeNode
 var app *tview.Application
@@ -47,8 +50,8 @@ func main() {
 	app = tview.NewApplication()
 
 	sideBarWidth := config.Config.Ui.ChatSidebarWidth
-	gridLayout := tview.NewGrid()
-	gridLayout.SetRows(1, 0, 1)
+	gridLayout = tview.NewGrid()
+	gridLayout.SetRows(1, 0, 0, 1)
 	gridLayout.SetColumns(sideBarWidth, 0, sideBarWidth)
 	gridLayout.SetBorders(true)
 	gridLayout.SetBackgroundColor(tcell.ColorNames[config.Config.Colors.Background])
@@ -81,8 +84,13 @@ func main() {
 	textInput.SetBackgroundColor(tcell.ColorNames[config.Config.Colors.Background])
 	textInput.SetFieldBackgroundColor(tcell.ColorNames[config.Config.Colors.InputBackground])
 	textInput.SetFieldTextColor(tcell.ColorNames[config.Config.Colors.InputText])
+	preview = tview.NewTextView()
+	preview.SetDynamicColors(true)
+	preview.SetTextAlign(tview.AlignRight)
+	preview.SetBackgroundColor(tcell.ColorNames[config.Config.Colors.Background])
 	textInput.SetChangedFunc(func(change string) {
 		sndTxt = change
+		updatePreview(change)
 	})
 	textInput.SetDoneFunc(EnterCommand)
 	textInput.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
@@ -114,10 +122,11 @@ func main() {
 	})
 
 	gridLayout.AddItem(topBar, 0, 0, 1, 4, 0, 0, false)
-	gridLayout.AddItem(infoBar, 2, 0, 1, 1, 0, 0, false)
-	gridLayout.AddItem(MakeTree(), 1, 0, 1, 1, 0, 0, false)
+	gridLayout.AddItem(infoBar, 3, 0, 1, 1, 0, 0, false)
+	gridLayout.AddItem(MakeTree(), 1, 0, 2, 1, 0, 0, false)
 	gridLayout.AddItem(textView, 1, 1, 1, 3, 0, 0, false)
-	gridLayout.AddItem(textInput, 2, 1, 1, 3, 0, 0, false)
+	gridLayout.AddItem(preview, 2, 1, 1, 3, 0, 0, false)
+	gridLayout.AddItem(textInput, 3, 1, 1, 3, 0, 0, false)
 
 	app.SetRoot(gridLayout, true)
 	app.EnableMouse(true)
@@ -127,6 +136,23 @@ func main() {
 	}
 	LoadShortcuts()
 	app.Run()
+}
+
+// updatePreview shows Persian/Arabic input shaped and in reading order on
+// the line above the input field, which itself cannot lay out RTL text. The
+// line is hidden for everything else.
+func updatePreview(text string) {
+	if !hasRTL(text) {
+		gridLayout.SetRows(1, 0, 0, 1)
+		preview.SetText("")
+		return
+	}
+	gridLayout.SetRows(1, 0, 1, 1)
+	_, _, width, _ := preview.GetInnerRect()
+	if width <= 0 {
+		width = 80
+	}
+	preview.SetText(tview.Escape(visual(tailToWidth(text, width-1))))
 }
 
 // creates the TreeView for chats
@@ -616,7 +642,7 @@ func SetDisplayedChat(wid messages.Chat) {
 	//TODO: how to get chat to set
 	currentReceiver = wid
 	textView.Clear()
-	textView.SetTitle(wid.Name)
+	textView.SetTitle(rtlLines(wid.Name))
 	sessionManager.CommandChannel <- messages.Command{"select", []string{currentReceiver.Id}}
 }
 
@@ -636,19 +662,35 @@ func getTextMessageString(msg *messages.Message) string {
 	colorMe := config.Config.Colors.ChatMe
 	colorContact := config.Config.Colors.ChatContact
 	out := ""
-	text := tview.Escape(msg.Text)
+	tim := time.Unix(int64(msg.Timestamp), 0)
+	stamp := tim.Format("02-01-06 15:04:05")
+	who := "Me"
+	if !msg.FromMe {
+		who = rtlLines(msg.ContactShort)
+	}
+	text := tview.Escape(rtlLines(msg.Text))
+	if hasRTL(msg.Text) {
+		// Wrap it ourselves, aligned under the start of the message.
+		indent := runewidth.StringWidth("(" + stamp + ") " + who + ": ")
+		_, _, width, _ := textView.GetInnerRect()
+		if width-indent >= 10 {
+			lines := wrapRTL(msg.Text, width-indent)
+			for i := range lines {
+				lines[i] = tview.Escape(lines[i])
+			}
+			text = strings.Join(lines, "\n"+strings.Repeat(" ", indent))
+		}
+	}
 	if msg.Forwarded {
 		text = "[" + config.Config.Colors.ForwardedText + "]" + text + "[-]"
 	}
-	tim := time.Unix(int64(msg.Timestamp), 0)
-	time := tim.Format("02-01-06 15:04:05")
 	out += "[\""
 	out += msg.Id
 	out += "\"]"
 	if msg.FromMe { //msg from me
-		out += "[-::d](" + time + ") [" + colorMe + "::b]Me: [-::-]" + text
+		out += "[-::d](" + stamp + ") [" + colorMe + "::b]Me: [-::-]" + text
 	} else { // message from others
-		out += "[-::d](" + time + ") [" + colorContact + "::b]" + msg.ContactShort + ": [-::-]" + text
+		out += "[-::d](" + stamp + ") [" + colorContact + "::b]" + tview.Escape(who) + ": [-::-]" + text
 	}
 	out += "[\"\"]"
 	return out
@@ -687,7 +729,7 @@ func (u UiHandler) SetChats(ids []messages.Chat) {
 		chatRoot.ClearChildren()
 		oldId := currentReceiver.Id
 		for _, element := range ids {
-			name := element.Name
+			name := rtlLines(element.Name)
 			if name == "" {
 				name = strings.TrimSuffix(strings.TrimSuffix(element.Id, messages.GROUPSUFFIX), messages.CONTACTSUFFIX)
 			}

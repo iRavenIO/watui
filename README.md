@@ -1,5 +1,12 @@
 # whatscli
 
+> This fork shows Persian and Arabic text correctly in terminals that do not
+> shape or reorder right-to-left text (foot, for one): messages, contact names
+> and chat names are joined and laid out in reading order, long messages wrap
+> in the right order, and typed Persian is previewed above the input field.
+> Upstream: https://github.com/normen/whatscli
+
+
 A command line interface for WhatsApp, based on [go-whatsmeow](https://github.com/tulir/whatsmeow) and [tview](https://github.com/rivo/tview)
 
 ![whatscli-screenshot](/doc/screenshot.png?raw=true "WhatsCLI 0.6.5")
