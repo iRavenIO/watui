@@ -303,9 +303,12 @@ func (c *Conversation) layout(w int) []cline {
 func (c *Conversation) Draw(s tcell.Screen) {
 	c.DrawForSubclass(s, c)
 	x, y, w, h := c.GetInnerRect()
-	if w < 20 || h < 3 {
+	if w < 20 || h < 5 {
 		return
 	}
+	// Keep the newest message clear of where you type: a gap and a line.
+	fill(s, x, y+h-1, w, '─', th.style().Foreground(th.muted))
+	h -= 2
 	if c.chat.Id == "" {
 		msg := "Select a chat:  j/k to move, Enter to open"
 		put(s, x+max(0, (w-width(msg))/2), y+h/2, x+w, msg, th.style().Foreground(th.dim))
