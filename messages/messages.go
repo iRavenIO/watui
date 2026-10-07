@@ -75,8 +75,21 @@ type Message struct {
 	MimeType     string
 	FileName     string
 	Unread       bool
+	Status       MessageStatus // for your own messages: sent, delivered, read
+	QuotedText   string        // the message this one replies to
+	QuotedFrom   string
 	RawMessage   *waProto.Message
 }
+
+// MessageStatus is how far one of your messages got.
+type MessageStatus int
+
+const (
+	StatusNone MessageStatus = iota
+	StatusSent
+	StatusDelivered
+	StatusRead
+)
 
 // internal contact representation to abstract from message lib
 type Chat struct {

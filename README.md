@@ -1,9 +1,16 @@
 # whatscli
 
-> This fork shows Persian and Arabic text correctly in terminals that do not
-> shape or reorder right-to-left text (foot, for one): messages, contact names
-> and chat names are joined and laid out in reading order, long messages wrap
-> in the right order, and typed Persian is previewed above the input field.
+> This fork has a new interface, laid out like WhatsApp Web and driven like
+> Vim: a chat list with pictures, last messages and unread badges, message
+> bubbles with day separators and read ticks, replies, search, and Persian /
+> Arabic text shaped and in reading order. Profile pictures are real images
+> in terminals with Sixel (foot). Unread counts are kept between runs.
+>
+> Keys: `j`/`k` move, `Enter` opens a chat, `h`/`l`/`Tab` switch panes,
+> `i` types a message (`Esc` back), `/` searches, `n`/`N` next match, `u`
+> unread chats only, `r` reply, `y` copy, `o`/`d`/`s` open, download, show,
+> `gx` open link, `K` info, `xx` delete for everyone, `:` commands, `:q`
+> quits, `?` help.
 > Upstream: https://github.com/normen/whatscli
 
 

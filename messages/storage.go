@@ -485,3 +485,23 @@ func (md *MessageDatabase) SetChatMarkedUnread(chatID string, unread bool) {
 		md.chats[chatID] = chat
 	}
 }
+
+// SetStatus raises the delivery status of your messages with these ids; it
+// never goes back (a late "delivered" after "read" is ignored).
+func (md *MessageDatabase) SetStatus(ids []string, st MessageStatus) bool {
+	md.touch()
+	md.messageLock.Lock()
+	defer md.messageLock.Unlock()
+	changed := false
+	for _, id := range ids {
+		m, ok := md.messagesById[id]
+		if !ok || !m.FromMe || m.Status >= st {
+			continue
+		}
+		m.Status = st
+		md.messagesById[id] = m
+		md.replaceMessageLocked(m)
+		changed = true
+	}
+	return changed
+}

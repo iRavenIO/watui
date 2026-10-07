@@ -3,7 +3,6 @@ module github.com/normen/whatscli
 go 1.26.0
 
 require (
-	codeberg.org/tslocum/cbind v0.1.6
 	github.com/adrg/xdg v0.3.3
 	github.com/gdamore/tcell/v2 v2.8.1
 	github.com/gen2brain/beeep v0.0.0-20210529141713-5586760f0cc1

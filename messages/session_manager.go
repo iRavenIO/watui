@@ -368,6 +368,12 @@ func (sm *SessionManager) execCommand(command Command) {
 		sm.loadBacklog()
 	case "search":
 		sm.searchAll(strings.Join(command.Params, " "))
+	case "reply":
+		if checkParam(command.Params, 2) {
+			sm.sendReply(sm.currentReceiver, command.Params[0], strings.Join(command.Params[1:], " "))
+		} else {
+			sm.printCommandUsage("reply", "[message-id[] text")
+		}
 	case "login", "connect":
 		err := sm.login()
 		if err != nil {
@@ -839,6 +845,55 @@ func (sm *SessionManager) searchAll(query string) {
 // FormatSearchHit is set by the UI to render one search result.
 var FormatSearchHit = func(chat string, m Message) string { return chat + ": " + m.Text }
 
+// Chats returns the known chats, newest activity first.
+func (sm *SessionManager) Chats() []Chat { return sm.db.GetChatIds() }
+
+// Messages returns the stored messages of a chat, oldest first.
+func (sm *SessionManager) Messages(chatID string) []Message { return sm.db.GetMessages(chatID) }
+
+// sendReply sends text quoting the message with the given id.
+func (sm *SessionManager) sendReply(wid, quotedID, text string) {
+	quoted, ok := sm.db.GetMessage(quotedID)
+	if !ok || quoted.RawMessage == nil {
+		sm.sendText(wid, text)
+		return
+	}
+	if sm.client == nil || !sm.client.IsConnected() {
+		sm.uiHandler.PrintError(errors.New("not connected to WhatsApp"))
+		return
+	}
+	receiver, err := types.ParseJID(wid)
+	if err != nil {
+		sm.uiHandler.PrintError(fmt.Errorf("invalid JID: %v", err))
+		return
+	}
+	ci := &waProto.ContextInfo{
+		StanzaID:      proto.String(quoted.Id),
+		QuotedMessage: quoted.RawMessage,
+	}
+	if quoted.SenderId != "" {
+		ci.Participant = proto.String(quoted.SenderId)
+	}
+	raw := &waProto.Message{ExtendedTextMessage: &waProto.ExtendedTextMessage{Text: proto.String(text), ContextInfo: ci}}
+	sm.lastSent = time.Now()
+	resp, err := sm.client.SendMessage(context.Background(), receiver, raw)
+	if err != nil {
+		sm.uiHandler.PrintError(fmt.Errorf("failed to send message: %v", err))
+		return
+	}
+	newMsg := sm.outgoingMessageFromSendResponse(resp, wid, raw, MessageKindText, text, "", "")
+	newMsg.QuotedText = quoted.Text
+	newMsg.QuotedFrom = quoted.ContactShort
+	if quoted.FromMe {
+		newMsg.QuotedFrom = "You"
+	}
+	sm.db.AddMessage(newMsg, false)
+	if sm.currentReceiver == wid {
+		sm.uiHandler.NewMessage(newMsg)
+	}
+	sm.uiHandler.SetChats(sm.db.GetChatIds())
+}
+
 func (sm *SessionManager) getMessages(wid string) []Message {
 	return sm.db.GetMessages(wid)
 }
@@ -977,6 +1032,7 @@ func (sm *SessionManager) outgoingMessageFromSendResponse(resp whatsmeow.SendRes
 		ContactShort: sm.db.GetIdShort(contactID),
 		Timestamp:    uint64(resp.Timestamp.Unix()),
 		FromMe:       true,
+		Status:       StatusSent,
 		Text:         text,
 		Kind:         kind,
 		MimeType:     mimeType,
@@ -1006,11 +1062,25 @@ func (eh *eventHandler) Handle(evt interface{}) {
 	case *events.HistorySync:
 		eh.handleHistorySync(v)
 	case *events.Receipt:
-		// Your phone read these messages.
-		if v.IsFromMe && (v.Type == types.ReceiptTypeRead || v.Type == types.ReceiptTypeReadSelf) {
-			if eh.sm.db.MarkMessagesRead(v.Chat.String(), v.MessageIDs) {
-				eh.sm.uiHandler.SetChats(eh.sm.db.GetChatIds())
+		if v.IsFromMe {
+			// Your phone read these messages.
+			if v.Type == types.ReceiptTypeRead || v.Type == types.ReceiptTypeReadSelf {
+				if eh.sm.db.MarkMessagesRead(v.Chat.String(), v.MessageIDs) {
+					eh.sm.uiHandler.SetChats(eh.sm.db.GetChatIds())
+				}
 			}
+			break
+		}
+		// Someone got or read your messages: the ticks under them.
+		st := StatusNone
+		switch v.Type {
+		case types.ReceiptTypeDelivered:
+			st = StatusDelivered
+		case types.ReceiptTypeRead, types.ReceiptTypePlayed:
+			st = StatusRead
+		}
+		if st != StatusNone && eh.sm.db.SetStatus(v.MessageIDs, st) && v.Chat.String() == eh.sm.currentReceiver {
+			eh.sm.uiHandler.NewScreen(eh.sm.getMessages(eh.sm.currentReceiver))
 		}
 	case *events.MarkChatAsRead:
 		// A chat was marked read or unread on another device.
@@ -1174,6 +1244,19 @@ func (eh *eventHandler) messageFromInfo(info types.MessageInfo, raw *waProto.Mes
 		msg.Kind = MessageKindText
 		msg.Text = ext.GetText()
 		msg.Forwarded = ext.GetContextInfo().GetIsForwarded()
+		if ci := ext.GetContextInfo(); ci != nil && ci.GetQuotedMessage() != nil {
+			q := ci.GetQuotedMessage()
+			msg.QuotedText = q.GetConversation()
+			if msg.QuotedText == "" {
+				msg.QuotedText = q.GetExtendedTextMessage().GetText()
+			}
+			if msg.QuotedText == "" {
+				msg.QuotedText = "media"
+			}
+			if p := ci.GetParticipant(); p != "" {
+				msg.QuotedFrom = eh.sm.db.GetIdShort(p)
+			}
+		}
 		return msg, true
 	case raw.GetImageMessage() != nil:
 		image := raw.GetImageMessage()
