@@ -56,6 +56,27 @@ Similar but more features:
 
 How to get it running and how to use it
 
+### Single binary (macOS and Linux)
+
+Build one self-contained binary per platform, no C compiler and nothing else
+to install (`CGO_ENABLED=0`):
+
+- `make dist` writes `dist/whatscli-{darwin,linux}-{arm64,amd64}`
+- macOS: pick `darwin-arm64` (Apple silicon) or `darwin-amd64` (Intel), then
+  `chmod +x whatscli-darwin-arm64 && xattr -d com.apple.quarantine whatscli-darwin-arm64`
+  (the binary is not signed), and move it into your PATH as `whatscli`
+- Linux: pick `linux-arm64` or `linux-amd64`, `chmod +x`, and move it into your PATH
+
+Platform notes: macOS uses `pbcopy`/`pbpaste`, `open` and `osascript` (all built
+in). Linux uses `wl-copy`/`wl-paste` on Wayland or `xclip`/`xsel` on X11 for the
+clipboard, `xdg-open` for files, and desktop notifications through D-Bus. When
+one of these is missing the app says so instead of failing. Images in the chat
+list need a Sixel terminal (iTerm2 or WezTerm on macOS, foot and others on
+Linux); `WHATSCLI_SIXEL=1` forces it on, `0` off. Config and data live under
+`~/Library/Application Support` on macOS and `~/.config` / `~/.local/share` on
+Linux. The `show_command` for image previews defaults to `jp2a`, which you
+install separately if you want it.
+
 ### Latest Release
 
 Always fresh, always up to date.

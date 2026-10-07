@@ -9,6 +9,7 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -224,6 +225,9 @@ func circle(img image.Image, size int, bg color.Color) *image.NRGBA {
 func cellPixels() (int, int) {
 	ws, err := unix.IoctlGetWinsize(int(os.Stdout.Fd()), unix.TIOCGWINSZ)
 	if err != nil || ws.Xpixel == 0 || ws.Col == 0 || ws.Row == 0 {
+		if sixelTerminal(runtime.GOOS, os.Getenv) {
+			return 9, 18 // the terminal does not report pixels, assume a common cell
+		}
 		return 0, 0
 	}
 	return int(ws.Xpixel) / int(ws.Col), int(ws.Ypixel) / int(ws.Row)
@@ -241,6 +245,9 @@ func probeSixel() bool {
 	in, out := int(os.Stdin.Fd()), int(os.Stdout.Fd())
 	if !term.IsTerminal(in) || !term.IsTerminal(out) {
 		return false
+	}
+	if sixelTerminal(runtime.GOOS, os.Getenv) {
+		return true
 	}
 	if w, _ := cellPixels(); w == 0 {
 		return false // no pixel size, no way to size the picture

@@ -7,15 +7,16 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/gen2brain/beeep"
-	_ "github.com/mattn/go-sqlite3" // SQLite driver
 	"github.com/normen/whatscli/config"
 	"github.com/normen/whatscli/qrcode"
 	"github.com/rivo/tview"
@@ -26,6 +27,7 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 	waLog "go.mau.fi/whatsmeow/util/log"
 	"google.golang.org/protobuf/proto"
+	_ "modernc.org/sqlite" // pure Go SQLite driver, no cgo
 )
 
 var urlPattern = regexp.MustCompile(`https?://[^\s]+`)
@@ -141,7 +143,7 @@ func (sm *SessionManager) setCurrentReceiver(id string) {
 func (sm *SessionManager) getConnection() (*whatsmeow.Client, error) {
 	if sm.client == nil {
 		dbPath := config.GetSessionFilePath() + ".db"
-		container, err := sqlstore.New(context.Background(), "sqlite3", "file:"+dbPath+"?_foreign_keys=on", waLog.Noop)
+		container, err := sqlstore.New(context.Background(), "sqlite", "file:"+dbPath+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)", waLog.Noop)
 		if err != nil {
 			return nil, fmt.Errorf("failed to connect to database: %v", err)
 		}
@@ -1134,7 +1136,21 @@ func notify(title, message string) error {
 		_, err := fmt.Printf("\a")
 		return err
 	}
+	if runtime.GOOS == "darwin" {
+		cmd := notifyCommand(title, message)
+		return exec.Command(cmd[0], cmd[1:]...).Run()
+	}
 	return beeep.Notify(title, message, "")
+}
+
+// notifyCommand shows a macOS notification through osascript. The text is
+// passed as script arguments, so it needs no quoting.
+func notifyCommand(title, message string) []string {
+	return []string{"osascript",
+		"-e", "on run argv",
+		"-e", "display notification (item 2 of argv) with title (item 1 of argv)",
+		"-e", "end run",
+		title, message}
 }
 
 type eventHandler struct {

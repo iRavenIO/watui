@@ -13,7 +13,6 @@ import (
 	"github.com/normen/whatscli/config"
 	"github.com/normen/whatscli/messages"
 	"github.com/rivo/tview"
-	"github.com/skratchdot/open-golang/open"
 )
 
 var VERSION string = "v1.1.6"
@@ -721,6 +720,10 @@ func (u UiHandler) PrintFile(path string) {
 		if len(parts) == 0 {
 			return
 		}
+		if !haveTool(parts[0]) {
+			printError(fmt.Errorf("%s is not installed: install it or set show_command in whatscli.config", parts[0]))
+			return
+		}
 		cmd := exec.Command(parts[0], append(parts[1:], path)...)
 		stdout, err := cmd.StdoutPipe()
 		if err == nil {
@@ -734,7 +737,11 @@ func (u UiHandler) PrintFile(path string) {
 	})
 }
 
-func (u UiHandler) OpenFile(path string) { open.Run(path) }
+func (u UiHandler) OpenFile(path string) {
+	if err := openPath(path); err != nil {
+		u.PrintError(err)
+	}
+}
 
 func (u UiHandler) SetStatus(st messages.SessionStatus) {
 	go app.QueueUpdateDraw(func() {
