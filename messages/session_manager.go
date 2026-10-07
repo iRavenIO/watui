@@ -539,7 +539,10 @@ func (sm *SessionManager) resetSession() {
 		sm.uiHandler.PrintText("Warning: Couldn't remove database file: " + err.Error())
 	}
 	sm.StatusChannel <- StatusMsg{false, nil}
-	sm.uiHandler.PrintText("Session reset. Use /connect to reconnect with a new QR code.")
+	sm.uiHandler.PrintText("Session reset. Scan the new QR code: WhatsApp → Settings → Linked devices → Link a device.")
+	if err := sm.login(); err != nil {
+		sm.uiHandler.PrintError(err)
+	}
 }
 
 func (sm *SessionManager) markCurrentChatRead() {
