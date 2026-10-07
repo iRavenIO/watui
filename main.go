@@ -42,6 +42,7 @@ var uiHandler messages.UiMessageHandler
 
 func main() {
 	config.InitConfig()
+	sixelOK = probeSixel()
 	uiHandler = UiHandler{}
 	sessionManager = &messages.SessionManager{}
 	sessionManager.Init(uiHandler)
@@ -50,7 +51,7 @@ func main() {
 
 	sideBarWidth := config.Config.Ui.ChatSidebarWidth
 	gridLayout = tview.NewGrid()
-	gridLayout.SetRows(1, 0, 0, 1)
+	setRows(false)
 	gridLayout.SetColumns(sideBarWidth, 0, sideBarWidth)
 	gridLayout.SetBorders(true)
 	gridLayout.SetBackgroundColor(tcell.ColorNames[config.Config.Colors.Background])
@@ -120,11 +121,12 @@ func main() {
 	})
 
 	gridLayout.AddItem(topBar, 0, 0, 1, 4, 0, 0, false)
-	gridLayout.AddItem(infoBar, 3, 0, 1, 1, 0, 0, false)
-	gridLayout.AddItem(MakeTree(), 1, 0, 2, 1, 0, 0, false)
-	gridLayout.AddItem(textView, 1, 1, 1, 3, 0, 0, false)
-	gridLayout.AddItem(preview, 2, 1, 1, 3, 0, 0, false)
-	gridLayout.AddItem(textInput, 3, 1, 1, 3, 0, 0, false)
+	gridLayout.AddItem(infoBar, 4, 0, 1, 1, 0, 0, false)
+	gridLayout.AddItem(MakeTree(), 1, 0, 3, 1, 0, 0, false)
+	gridLayout.AddItem(makeHeader(), 1, 1, 1, 3, 0, 0, false)
+	gridLayout.AddItem(textView, 2, 1, 1, 3, 0, 0, false)
+	gridLayout.AddItem(preview, 3, 1, 1, 3, 0, 0, false)
+	gridLayout.AddItem(textInput, 4, 1, 1, 3, 0, 0, false)
 
 	app.SetRoot(gridLayout, true)
 	app.EnableMouse(true)
@@ -140,6 +142,16 @@ func timeString(ts uint64) string {
 	return time.Unix(int64(ts), 0).Format("02-01-06 15:04:05")
 }
 
+// setRows lays out the grid: top bar, chat header, messages, the Persian
+// typing preview (only while it is needed) and the input line.
+func setRows(withPreview bool) {
+	p := 0
+	if withPreview {
+		p = 1
+	}
+	gridLayout.SetRows(1, headerRows, 0, p, 1)
+}
+
 // setTopBar shows the app name and where to find help.
 func setTopBar() {
 	cmdPrefix := config.Config.General.CmdPrefix
@@ -152,11 +164,11 @@ func setTopBar() {
 // line is hidden for everything else.
 func updatePreview(text string) {
 	if !hasRTL(text) {
-		gridLayout.SetRows(1, 0, 0, 1)
+		setRows(false)
 		preview.SetText("")
 		return
 	}
-	gridLayout.SetRows(1, 0, 1, 1)
+	setRows(true)
 	_, _, width, _ := preview.GetInnerRect()
 	if width <= 0 {
 		width = 80
@@ -672,6 +684,7 @@ func SetDisplayedChat(wid messages.Chat) {
 	currentReceiver = wid
 	textView.Clear()
 	textView.SetTitle(rtlLines(wid.Name))
+	setHeader(wid)
 	sessionManager.CommandChannel <- messages.Command{"select", []string{currentReceiver.Id}}
 }
 
@@ -776,6 +789,11 @@ func renderChats() {
 			if name == "" {
 				name = strings.TrimSuffix(strings.TrimSuffix(element.Id, messages.GROUPSUFFIX), messages.CONTACTSUFFIX)
 			}
+			icon := "\U000F0004 " // contact
+			if element.IsGroup {
+				icon = "\U000F0849 "
+			}
+			name = icon + name
 			if element.Unread > 0 {
 				name += " ([" + config.Config.Colors.UnreadCount + "]" + fmt.Sprint(element.Unread) + "[-])"
 				//tim := time.Unix(element.LastMessage, 0)
