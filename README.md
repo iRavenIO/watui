@@ -9,8 +9,15 @@
 > Keys: `j`/`k` move, `Enter` opens a chat, `h`/`l`/`Tab` switch panes,
 > `i` types a message (`Esc` back), `/` searches, `n`/`N` next match, `u`
 > unread chats only, `r` reply, `y` copy, `o`/`d`/`s` open, download, show,
-> `gx` open link, `K` info, `xx` delete for everyone, `:` commands, `:q`
-> quits, `?` help.
+> `gx` open link, `K` info, `xx` delete for everyone, `S` sort the chat
+> list (recent, unread first, name), `:` commands, `:q` quits, `?` help.
+>
+> Chats, unread counts and recent messages are saved in
+> `~/.local/share/whatscli/store.json`, so they survive a restart. WhatsApp
+> sends older history only right after linking: `:reset` and scan the QR
+> code to get it, `:sync` fills in older messages of chats that have some.
+> A person seen under WhatsApp's hidden id (@lid) is merged into their
+> phone-number chat.
 > Upstream: https://github.com/normen/whatscli
 
 
