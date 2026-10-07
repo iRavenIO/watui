@@ -93,3 +93,21 @@ func TestUpdateChatUnreadMarksLatestIncomingMessages(t *testing.T) {
 		t.Fatalf("expected 2 unread messages, got %d", unread)
 	}
 }
+
+func TestSearch(t *testing.T) {
+	db := MessageDatabase{}
+	db.Init()
+	db.AddMessage(Message{Id: "1", ChatId: "a", Text: "Hello there", Timestamp: 1}, false)
+	db.AddMessage(Message{Id: "2", ChatId: "b", Text: "سلام دوست من", Timestamp: 3}, false)
+	db.AddMessage(Message{Id: "3", ChatId: "b", Text: "HELLO again", Timestamp: 2}, false)
+	got := db.Search("hello")
+	if len(got) != 2 || got[0].Id != "3" || got[1].Id != "1" {
+		t.Fatalf("got %+v", got)
+	}
+	if got := db.Search("دوست"); len(got) != 1 || got[0].Id != "2" {
+		t.Fatalf("persian search: %+v", got)
+	}
+	if got := db.Search(""); len(got) != 0 {
+		t.Fatal("empty query must find nothing")
+	}
+}

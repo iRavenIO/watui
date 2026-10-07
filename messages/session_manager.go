@@ -356,6 +356,8 @@ func (sm *SessionManager) execCommand(command Command) {
 		sm.uiHandler.PrintText("[" + config.Config.Colors.Negative + "]Unknown command: [-]" + command.Name)
 	case "backlog":
 		sm.loadBacklog()
+	case "search":
+		sm.searchAll(strings.Join(command.Params, " "))
 	case "login", "connect":
 		err := sm.login()
 		if err != nil {
@@ -806,6 +808,26 @@ func (sm *SessionManager) printCommandUsage(command, usage string) {
 func checkParam(arr []string, length int) bool {
 	return arr != nil && len(arr) >= length
 }
+
+// searchAll prints every loaded message, in any chat, that contains query.
+func (sm *SessionManager) searchAll(query string) {
+	if strings.TrimSpace(query) == "" {
+		sm.printCommandUsage("search", "<text>")
+		return
+	}
+	found := sm.db.Search(query)
+	sm.uiHandler.PrintText(fmt.Sprintf("[::b]%d messages contain %q[::-] (in the chats loaded so far)", len(found), query))
+	for i, m := range found {
+		if i == 50 {
+			sm.uiHandler.PrintText(fmt.Sprintf("[::d]... and %d more[::-]", len(found)-50))
+			break
+		}
+		sm.uiHandler.PrintText(FormatSearchHit(sm.db.GetIdName(m.ChatId), m))
+	}
+}
+
+// FormatSearchHit is set by the UI to render one search result.
+var FormatSearchHit = func(chat string, m Message) string { return chat + ": " + m.Text }
 
 func (sm *SessionManager) getMessages(wid string) []Message {
 	return sm.db.GetMessages(wid)

@@ -15,7 +15,6 @@ import (
 	"github.com/normen/whatscli/messages"
 	"github.com/rivo/tview"
 	"github.com/skratchdot/open-golang/open"
-	"github.com/zyedidia/clipboard"
 )
 
 var VERSION string = "v1.1.6"
@@ -57,11 +56,10 @@ func main() {
 	gridLayout.SetBackgroundColor(tcell.ColorNames[config.Config.Colors.Background])
 	gridLayout.SetBordersColor(tcell.ColorNames[config.Config.Colors.Borders])
 
-	cmdPrefix := config.Config.General.CmdPrefix
 	topBar = tview.NewTextView()
 	topBar.SetDynamicColors(true)
 	topBar.SetScrollable(false)
-	topBar.SetText("[::b] WhatsCLI " + VERSION + "  [-::d]Type " + cmdPrefix + "help or press " + config.Config.Keymap.CommandHelp + " for help")
+	setTopBar()
 	topBar.SetBackgroundColor(tcell.ColorNames[config.Config.Colors.Background])
 
 	infoBar = tview.NewTextView()
@@ -136,6 +134,17 @@ func main() {
 	}
 	LoadShortcuts()
 	app.Run()
+}
+
+func timeString(ts uint64) string {
+	return time.Unix(int64(ts), 0).Format("02-01-06 15:04:05")
+}
+
+// setTopBar shows the app name and where to find help.
+func setTopBar() {
+	cmdPrefix := config.Config.General.CmdPrefix
+	topBar.SetText("[::b] WhatsCLI " + VERSION + "  [-::d]Type " + cmdPrefix + "help or press F1 for help · " +
+		config.Config.Keymap.Search + " find · " + config.Config.Keymap.UnreadOnly + " unread chats")
 }
 
 // updatePreview shows Persian/Arabic input shaped and in reading order on
@@ -232,13 +241,13 @@ func handleCopyUser(ev *tcell.EventKey) *tcell.EventKey {
 	if hls := textView.GetHighlights(); len(hls) > 0 {
 		for _, val := range curRegions {
 			if val.Id == hls[0] {
-				clipboard.WriteAll(val.ContactId, "clipboard")
+				PrintError(writeClipboard(val.ContactId))
 				PrintText("copied id of " + val.ContactName + " to clipboard")
 			}
 		}
 		ResetMsgSelection()
 	} else if currentReceiver.Id != "" {
-		clipboard.WriteAll(currentReceiver.Id, "clipboard")
+		PrintError(writeClipboard(currentReceiver.Id))
 		PrintText("copied id of " + currentReceiver.Name + " to clipboard")
 	}
 	return nil
@@ -259,7 +268,7 @@ func safeReadClipboard() (clip string, err error) {
 			err = fmt.Errorf("clipboard paste is unavailable: %v", rec)
 		}
 	}()
-	return clipboard.ReadAll("clipboard")
+	return readClipboard()
 }
 
 func handleQuit(ev *tcell.EventKey) *tcell.EventKey {
@@ -381,6 +390,16 @@ func LoadShortcuts() {
 	if err := keyBindings.Set(config.Config.Keymap.CommandHelp, handleHelp); err != nil {
 		PrintErrorMsg("command_help:", err)
 	}
+	// Most terminals send Ctrl+? as Backspace, so F1 always opens help too.
+	if err := keyBindings.Set("F1", handleHelp); err != nil {
+		PrintErrorMsg("help F1:", err)
+	}
+	if err := keyBindings.Set(config.Config.Keymap.UnreadOnly, handleUnreadOnly); err != nil {
+		PrintErrorMsg("unread_only:", err)
+	}
+	if err := keyBindings.Set(config.Config.Keymap.Search, handleSearch); err != nil {
+		PrintErrorMsg("search:", err)
+	}
 	app.SetInputCapture(keyBindings.Capture)
 	// bindings for chat message text view
 	keysMessages := cbind.NewConfiguration()
@@ -436,6 +455,10 @@ func PrintHelp() {
 	fmt.Fprintln(textView, "[::b]", config.Config.Keymap.SwitchPanels, "[::-] = Switch input/chats")
 	fmt.Fprintln(textView, "[::b]", config.Config.Keymap.FocusMessages, "[::-] = Focus message panel")
 	fmt.Fprintln(textView, "[::b]", config.Config.Keymap.CommandQuit, "[::-] = Exit app")
+	fmt.Fprintln(textView, "[::b]", config.Config.Keymap.UnreadOnly, "[::-] = Show only unread chats (again for all)")
+	fmt.Fprintln(textView, "[::b]", config.Config.Keymap.Search, "[::-] = Find in this chat (/find <text>)")
+	fmt.Fprintln(textView, "[::b] /search <text>[::-] = Search all loaded chats")
+	fmt.Fprintln(textView, "[::b] F1[::-] = This help")
 	fmt.Fprintln(textView, "")
 	fmt.Fprintln(textView, "[-::-]Message panel[-::-]")
 	fmt.Fprintln(textView, "[::b] Up/Down[::-] = select message")
@@ -493,11 +516,17 @@ func EnterCommand(key tcell.Key) {
 	}
 	if key == tcell.KeyEsc {
 		textInput.SetText("")
+		clearFind()
 		return
 	}
 	cmdPrefix := config.Config.General.CmdPrefix
 	if sndTxt == cmdPrefix+"help" {
 		PrintHelp()
+		textInput.SetText("")
+		return
+	}
+	if strings.HasPrefix(sndTxt, cmdPrefix+"find ") {
+		findInChat(strings.TrimSpace(strings.TrimPrefix(sndTxt, cmdPrefix+"find ")))
 		textInput.SetText("")
 		return
 	}
@@ -662,8 +691,7 @@ func getTextMessageString(msg *messages.Message) string {
 	colorMe := config.Config.Colors.ChatMe
 	colorContact := config.Config.Colors.ChatContact
 	out := ""
-	tim := time.Unix(int64(msg.Timestamp), 0)
-	stamp := tim.Format("02-01-06 15:04:05")
+	stamp := timeString(msg.Timestamp)
 	who := "Me"
 	if !msg.FromMe {
 		who = rtlLines(msg.ContactShort)
@@ -726,6 +754,21 @@ func (u UiHandler) NewScreen(msgs []messages.Message) {
 // loads the chat data from storage to the TreeView
 func (u UiHandler) SetChats(ids []messages.Chat) {
 	go app.QueueUpdateDraw(func() {
+		allChats = ids
+		renderChats()
+	})
+}
+
+// renderChats fills the chat list, only with unread chats when that filter
+// is on. Runs on the UI goroutine.
+func renderChats() {
+	ids := allChats
+	chatRoot.SetText("Chats")
+	if unreadOnly {
+		ids = unreadChats(allChats)
+		chatRoot.SetText(fmt.Sprintf("Unread chats (%d)", len(ids)))
+	}
+	{
 		chatRoot.ClearChildren()
 		oldId := currentReceiver.Id
 		for _, element := range ids {
@@ -758,7 +801,7 @@ func (u UiHandler) SetChats(ids []messages.Chat) {
 				treeView.SetCurrentNode(node)
 			}
 		}
-	})
+	}
 }
 
 func (u UiHandler) PrintError(err error) {

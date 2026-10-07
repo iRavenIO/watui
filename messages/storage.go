@@ -395,3 +395,24 @@ func (md *MessageDatabase) GetIdShort(id string) string {
 
 	return strings.TrimSuffix(strings.TrimSuffix(id, CONTACTSUFFIX), GROUPSUFFIX)
 }
+
+// Search returns every stored message whose text contains query, ignoring
+// case, newest first.
+func (md *MessageDatabase) Search(query string) []Message {
+	md.messageLock.RLock()
+	defer md.messageLock.RUnlock()
+	q := strings.ToLower(query)
+	var out []Message
+	if q == "" {
+		return out
+	}
+	for _, msgs := range md.messages {
+		for _, m := range msgs {
+			if strings.Contains(strings.ToLower(m.Text), q) {
+				out = append(out, m)
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Timestamp > out[j].Timestamp })
+	return out
+}
