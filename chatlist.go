@@ -92,7 +92,7 @@ func sorted(chats []messages.Chat, m sortMode) []messages.Chat {
 }
 
 func sortFile() string {
-	p, _ := xdg.ConfigFile("whatscli/sort")
+	p, _ := xdg.ConfigFile("watui/sort")
 	return p
 }
 

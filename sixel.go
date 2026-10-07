@@ -234,9 +234,9 @@ func cellPixels() (int, int) {
 }
 
 // probeSixel asks the terminal (DA1) whether it supports Sixel graphics.
-// Run it before tview takes over the terminal. WHATSCLI_SIXEL=0/1 overrides.
+// Run it before tview takes over the terminal. WATUI_SIXEL=0/1 overrides (WHATSCLI_SIXEL still works).
 func probeSixel() bool {
-	switch os.Getenv("WHATSCLI_SIXEL") {
+	switch sixelEnv() {
 	case "0":
 		return false
 	case "1":
@@ -297,4 +297,12 @@ func parseDA1(b []byte) (sixel, done bool) {
 		}
 	}
 	return false, true
+}
+
+// sixelEnv reads WATUI_SIXEL, or the name from before the rename.
+func sixelEnv() string {
+	if v := os.Getenv("WATUI_SIXEL"); v != "" {
+		return v
+	}
+	return os.Getenv("WHATSCLI_SIXEL")
 }

@@ -34,7 +34,7 @@ func (h *ChatHeader) Draw(s tcell.Screen) {
 	fill(s, x, y+3, w, '─', base.Foreground(th.muted))
 	c := h.chat
 	if c.Id == "" {
-		put(s, x+2, y+1, x+w, "WhatsCLI", base.Bold(true))
+		put(s, x+2, y+1, x+w, "watui", base.Bold(true))
 		return
 	}
 	aw := avatarCols(3)

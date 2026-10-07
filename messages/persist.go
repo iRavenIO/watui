@@ -15,7 +15,7 @@ import (
 // The message database used to live only in memory, so every restart lost
 // all unread counts: WhatsApp sends them once, in the history sync right
 // after linking, and never again. Chats, contacts and recent messages are
-// now kept in ~/.local/share/whatscli/store.json (readable by you only) and
+// now kept in ~/.local/share/watui/store.json (readable by you only) and
 // loaded on start.
 
 const keepPerChat = 300 // newest messages kept on disk for each chat
@@ -32,7 +32,7 @@ type storeFile struct {
 	Messages map[string][]storedMessage
 }
 
-func storePath() (string, error) { return xdg.DataFile(filepath.Join("whatscli", "store.json")) }
+func storePath() (string, error) { return xdg.DataFile(filepath.Join("watui", "store.json")) }
 
 // touch marks the database as changed since the last save.
 func (md *MessageDatabase) touch() { atomic.StoreInt32(&md.dirty, 1) }

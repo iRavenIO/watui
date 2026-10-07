@@ -1,4 +1,9 @@
-# whatscli
+# watui
+
+WhatsApp in the terminal. watui started as a fork of
+[whatscli](https://github.com/normen/whatscli) and was called whatscli until
+October 2026; on its first start it moves the old `whatscli` config and data
+folders to `watui`, so the login and chats carry over.
 
 > This fork has a new interface, laid out like WhatsApp Web and driven like
 > Vim: a chat list with pictures, last messages and unread badges, message
@@ -13,7 +18,7 @@
 > list (recent, unread first, name), `:` commands, `:q` quits, `?` help.
 >
 > Chats, unread counts and recent messages are saved in
-> `~/.local/share/whatscli/store.json`, so they survive a restart. WhatsApp
+> `~/.local/share/watui/store.json`, so they survive a restart. WhatsApp
 > sends older history only right after linking: `:reset` and scan the QR
 > code to get it, `:sync` fills in older messages of chats that have some.
 > A person seen under WhatsApp's hidden id (@lid) is merged into their
@@ -23,7 +28,7 @@
 
 A command line interface for WhatsApp, based on [go-whatsmeow](https://github.com/tulir/whatsmeow) and [tview](https://github.com/rivo/tview)
 
-![whatscli-screenshot](/doc/screenshot.png?raw=true "WhatsCLI 0.6.5")
+![watui screenshot](/doc/screenshot.png?raw=true "watui")
 
 ## Features
 
@@ -61,32 +66,32 @@ How to get it running and how to use it
 Build one self-contained binary per platform, no C compiler and nothing else
 to install (`CGO_ENABLED=0`):
 
-- `make dist` writes `dist/whatscli-{darwin,linux}-{arm64,amd64}`
+- `make dist` writes `dist/watui-{darwin,linux}-{arm64,amd64}`
 - macOS: pick `darwin-arm64` (Apple silicon) or `darwin-amd64` (Intel), then
-  `chmod +x whatscli-darwin-arm64 && xattr -d com.apple.quarantine whatscli-darwin-arm64`
-  (the binary is not signed), and move it into your PATH as `whatscli`
-- Linux: pick `linux-arm64` or `linux-amd64`, `chmod +x`, and move it into your PATH
+  `chmod +x watui-darwin-arm64 && xattr -d com.apple.quarantine watui-darwin-arm64`
+  (the binary is not signed), and move it into your PATH as `watui`
+- Linux: pick `linux-arm64` or `linux-amd64`, `chmod +x`, and move it into your PATH as `watui`
 
 Platform notes: macOS uses `pbcopy`/`pbpaste`, `open` and `osascript` (all built
 in). Linux uses `wl-copy`/`wl-paste` on Wayland or `xclip`/`xsel` on X11 for the
 clipboard, `xdg-open` for files, and desktop notifications through D-Bus. When
 one of these is missing the app says so instead of failing. Images in the chat
 list need a Sixel terminal (iTerm2 or WezTerm on macOS, foot and others on
-Linux); `WHATSCLI_SIXEL=1` forces it on, `0` off. Config and data live under
+Linux); `WATUI_SIXEL=1` forces it on, `0` off. Config and data live under
 `~/Library/Application Support` on macOS and `~/.config` / `~/.local/share` on
 Linux. The `show_command` for image previews defaults to `jp2a`, which you
 install separately if you want it.
 
-### Latest Release
+### Upstream whatscli releases
 
-Always fresh, always up to date.
+The original whatscli (without this fork's changes) is released here:
 
 - Download a release
 - Put the binary in your PATH (optional)
-- Run with `whatscli` (or double-click)
+- Run with `whatscli`
 - Scan the QR code with WhatsApp on your phone (resize shell or change font size to see whole code)
 
-### Package Managers
+### Package Managers (upstream whatscli)
 
 Some ways to install via package managers are supported but the installed version might be out of date.
 
@@ -104,9 +109,9 @@ Most information, all commands and key bindings are availabe through the in-app 
 
 ### Login
 
-When starting up, whatscli will immediately try to connect to the WhatsApp server to log in. Keep your phone ready to scan the appearing QR code in WhatsApp on your Phone. If you don't manage to scan the code quick enough just restart the application. If you can not see the whole QR code, reduce the font size of your terminal or increase the window size.
+When starting up, watui will immediately try to connect to the WhatsApp server to log in. Keep your phone ready to scan the appearing QR code in WhatsApp on your Phone. If you don't manage to scan the code quick enough just restart the application. If you can not see the whole QR code, reduce the font size of your terminal or increase the window size.
 
-After scanning the QR code the chats should be populated. After you have done this once, whatscli will be able to log into WhatsApp automatically on start. To log out of WhapsApp completely type `/logout`.
+After scanning the QR code the chats should be populated. After you have done this once, watui will be able to log into WhatsApp automatically on start. To log out of WhapsApp completely type `/logout`.
 
 ### Messaging / Commands
 
@@ -122,9 +127,9 @@ When pressing `Ctrl-w` (default mapping) you enter "message selection mode" whic
 
 #### Image display
 
-You can display images in whatscli using external programs that convert the image to UTF characters. I found that `jp2a` works well for jpeg images, it is available through package managers on most systems. However the "image quality" leaves a lot to be desired. The [PIXterm](https://github.com/eliukblau/pixterm) app allows displaying true-color versions of the images which are quite recognizable already.
+You can display images in watui using external programs that convert the image to UTF characters. I found that `jp2a` works well for jpeg images, it is available through package managers on most systems. However the "image quality" leaves a lot to be desired. The [PIXterm](https://github.com/eliukblau/pixterm) app allows displaying true-color versions of the images which are quite recognizable already.
 
-To configure the used command and its parameters edit the `show_command` parameter in `whatscli.config`, see `/help` for the config file location.
+To configure the used command and its parameters edit the `show_command` parameter in `watui.config`, see `/help` for the config file location.
 
 #### Copy-Pasting User IDs
 
@@ -132,11 +137,11 @@ Some commands such as the `/add` and `/remove` require a "user id" as their inpu
 
 ### Notifications
 
-The app supports basic desktop notifications through the `gen2brain/beeep` library, to enable it set `enable_notifications = true` in `whatscli.config`. Set `use_terminal_bell = true` to ring your terminal's bell instead of sending a desktop notification.
+The app supports basic desktop notifications through the `gen2brain/beeep` library, to enable it set `enable_notifications = true` in `watui.config`. Set `use_terminal_bell = true` to ring your terminal's bell instead of sending a desktop notification.
 
 ### Configuration
 
-Most key bindings, colors and other options can be configured in the `whatscli.config` file, the `/help` command shows its location.
+Most key bindings, colors and other options can be configured in the `watui.config` file, the `/help` command shows its location.
 
 ## Development
 

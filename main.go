@@ -64,6 +64,7 @@ var (
 )
 
 func main() {
+	config.MigrateOldName()
 	config.InitConfig()
 	sixelOK = probeSixel()
 	sessionManager = &messages.SessionManager{}
@@ -624,7 +625,7 @@ func printError(err error) {
 }
 
 func showHelp() {
-	text := `[::b]whatscli[::-] ` + VERSION + `  ·  any key closes this
+	text := `[::b]watui[::-] ` + VERSION + `  ·  any key closes this
 
 [#a6e3a1::b]Modes[-::-]
   [::b]NORMAL[::-]   move and act      [::b]i a[::-]  INSERT: type a message, [::b]Esc[::-] back
@@ -721,7 +722,7 @@ func (u UiHandler) PrintFile(path string) {
 			return
 		}
 		if !haveTool(parts[0]) {
-			printError(fmt.Errorf("%s is not installed: install it or set show_command in whatscli.config", parts[0]))
+			printError(fmt.Errorf("%s is not installed: install it or set show_command in watui.config", parts[0]))
 			return
 		}
 		cmd := exec.Command(parts[0], append(parts[1:], path)...)

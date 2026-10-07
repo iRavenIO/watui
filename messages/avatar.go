@@ -16,7 +16,7 @@ import (
 )
 
 // Profile pictures are fetched once and kept for a day in
-// ~/.cache/whatscli/avatars, so switching chats stays fast.
+// ~/.cache/watui/avatars, so switching chats stays fast.
 
 const avatarMaxAge = 24 * time.Hour
 
@@ -27,7 +27,7 @@ var avatarHTTP = &http.Client{Timeout: 15 * time.Second}
 
 func avatarPath(chatID string) (string, error) {
 	name := strings.NewReplacer("@", "_", "/", "_", ":", "_").Replace(chatID) + ".jpg"
-	return xdg.CacheFile(filepath.Join("whatscli", "avatars", name))
+	return xdg.CacheFile(filepath.Join("watui", "avatars", name))
 }
 
 // Avatar returns the path of the chat's profile picture, downloading it when

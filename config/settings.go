@@ -128,7 +128,7 @@ var Config = IniFile{
 
 func InitConfig() {
 	var err error
-	if configFilePath, err = xdg.ConfigFile("whatscli/whatscli.config"); err == nil {
+	if configFilePath, err = xdg.ConfigFile("watui/watui.config"); err == nil {
 		// add any new values
 		var cfg *ini.File
 		if cfg, err = ini.Load(configFilePath); err == nil {
@@ -170,10 +170,10 @@ func GetConfigFilePath() string {
 }
 
 func GetSessionFilePath() string {
-	if sessionFilePath, err := xdg.ConfigFile("whatscli/session"); err == nil {
+	if sessionFilePath, err := xdg.ConfigFile("watui/session"); err == nil {
 		return sessionFilePath
 	}
-	return GetHomeDir() + ".whatscli.session"
+	return GetHomeDir() + ".watui.session"
 }
 
 // gets the OS home dir with a path separator at the end

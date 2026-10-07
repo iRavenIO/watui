@@ -7,7 +7,7 @@ import (
 )
 
 // Terminals such as foot neither join Persian/Arabic letters nor lay out
-// right-to-left text, so whatscli prepares it itself: visual() (rtl.go)
+// right-to-left text, so watui prepares it itself: visual() (rtl.go)
 // shapes the letters and puts each line in display order.
 
 // rtlLines turns each line of s into display order.
