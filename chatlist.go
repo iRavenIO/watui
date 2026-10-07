@@ -2,9 +2,12 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"sort"
 	"strings"
 	"time"
 
+	"github.com/adrg/xdg"
 	"github.com/gdamore/tcell/v2"
 	"github.com/normen/whatscli/messages"
 	"github.com/rivo/tview"
@@ -22,12 +25,13 @@ type ChatList struct {
 	sel        int
 	top        int
 	unreadOnly bool
+	sortBy     sortMode
 	filter     string
 	focused    bool
 }
 
 func NewChatList() *ChatList {
-	l := &ChatList{Box: tview.NewBox()}
+	l := &ChatList{Box: tview.NewBox(), sortBy: loadSort()}
 	l.SetBackgroundColor(th.bg)
 	return l
 }
@@ -39,10 +43,78 @@ func (l *ChatList) SetChats(chats []messages.Chat) {
 	l.SelectId(cur)
 }
 
-// apply recomputes the visible chats from the unread toggle and the filter.
+// sortMode is how the chat list is ordered; S cycles through them.
+type sortMode int
+
+const (
+	sortRecent sortMode = iota // newest activity first, like WhatsApp
+	sortUnread                 // chats with unread messages on top
+	sortName                   // A to Z
+	sortModes
+)
+
+func (m sortMode) String() string {
+	return [...]string{"recent", "unread first", "name"}[m]
+}
+
+func parseSort(s string) (sortMode, bool) {
+	switch s {
+	case "recent", "time", "r":
+		return sortRecent, true
+	case "unread", "u":
+		return sortUnread, true
+	case "name", "az", "n":
+		return sortName, true
+	}
+	return 0, false
+}
+
+func (l *ChatList) SetSort(m sortMode) { l.sortBy = m; l.apply(); saveSort(m) }
+func (l *ChatList) NextSort()          { l.SetSort((l.sortBy + 1) % sortModes) }
+
+// sorted orders chats by the mode; ties keep the most recent first.
+func sorted(chats []messages.Chat, m sortMode) []messages.Chat {
+	out := append([]messages.Chat(nil), chats...)
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		switch m {
+		case sortUnread:
+			if (a.Unread > 0) != (b.Unread > 0) {
+				return a.Unread > 0
+			}
+		case sortName:
+			return strings.ToLower(chatName(a)) < strings.ToLower(chatName(b))
+		}
+		return a.LastMessage > b.LastMessage
+	})
+	return out
+}
+
+func sortFile() string {
+	p, _ := xdg.ConfigFile("whatscli/sort")
+	return p
+}
+
+func loadSort() sortMode {
+	data, err := os.ReadFile(sortFile())
+	if err != nil {
+		return sortRecent
+	}
+	m, _ := parseSort(strings.TrimSpace(string(data)))
+	return m
+}
+
+func saveSort(m sortMode) {
+	if p := sortFile(); p != "" {
+		os.WriteFile(p, []byte([...]string{"recent", "unread", "name"}[m]+"\n"), 0o600)
+	}
+}
+
+// apply recomputes the visible chats from the sort, the unread toggle and
+// the filter.
 func (l *ChatList) apply() {
 	l.shown = l.shown[:0]
-	for _, c := range l.all {
+	for _, c := range sorted(l.all, l.sortBy) {
 		if l.unreadOnly && c.Unread == 0 {
 			continue
 		}
@@ -183,6 +255,10 @@ func (l *ChatList) Draw(s tcell.Screen) {
 		put(s, x+1, y, x+w, fmt.Sprintf(" Unread chats (%d)", len(l.shown)), base.Foreground(th.green).Bold(true))
 	default:
 		put(s, x+1, y, x+w, " Search: press /", dim)
+	}
+	if l.filter == "" {
+		label := "⇅ " + l.sortBy.String() + " "
+		put(s, x+w-width(label), y, x+w, label, dim)
 	}
 	fill(s, x, y+1, w, '─', base.Foreground(th.muted))
 

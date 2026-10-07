@@ -358,6 +358,9 @@ func normalKey(ev *tcell.EventKey) *tcell.EventKey {
 		}
 	case 'u':
 		list.ToggleUnread()
+	case 'S':
+		list.NextSort()
+		flash("chats sorted by " + list.sortBy.String() + " · S changes")
 	case '?':
 		showHelp()
 	case 'y':
@@ -520,6 +523,16 @@ func runCommand(line string) {
 		right.SwitchToPage("log")
 	case "unread", "u":
 		list.ToggleUnread()
+	case "sort":
+		if len(params) == 0 {
+			list.NextSort()
+		} else if m, ok := parseSort(params[0]); ok {
+			list.SetSort(m)
+		} else {
+			flash("sort by: recent, unread or name")
+			return
+		}
+		flash("chats sorted by " + list.sortBy.String())
 	case "commands":
 		printCommands()
 		right.SwitchToPage("log")
@@ -616,6 +629,7 @@ func showHelp() {
   [::b]Ctrl+d/u[::-] half a page           [::b]h l Tab[::-]   chat list ⇄ conversation
   [::b]Enter[::-]    open the chat         [::b]u[::-]         unread chats only (again: all)
   [::b]n N[::-]      next / previous match [::b]Esc[::-]       clear selection, search, reply
+  [::b]S[::-]        sort: recent → unread first → name (or [::b]:sort unread[::-])
 
 [#a6e3a1::b]On a selected message[-::-]
   [::b]r[::-] reply   [::b]y[::-] copy text   [::b]Y[::-] copy sender id   [::b]o[::-] open file   [::b]d[::-] download
@@ -632,7 +646,7 @@ func showHelp() {
 	box := tview.NewFlex().
 		AddItem(nil, 0, 1, false).
 		AddItem(tview.NewFlex().SetDirection(tview.FlexRow).
-			AddItem(nil, 0, 1, false).AddItem(tv, 26, 0, false).AddItem(nil, 0, 1, false), 92, 0, false).
+			AddItem(nil, 0, 1, false).AddItem(tv, 27, 0, false).AddItem(nil, 0, 1, false), 92, 0, false).
 		AddItem(nil, 0, 1, false)
 	pages.AddPage("help", box, true, true)
 	helpVisible = true

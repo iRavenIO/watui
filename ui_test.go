@@ -158,3 +158,30 @@ func TestWrapPlain(t *testing.T) {
 		}
 	}
 }
+
+func TestSortModes(t *testing.T) {
+	chats := []messages.Chat{
+		{Id: "1", Name: "Zara", LastMessage: 30},
+		{Id: "2", Name: "Ali", LastMessage: 10, Unread: 3},
+		{Id: "3", Name: "mina", LastMessage: 20, Unread: 1},
+	}
+	ids := func(cs []messages.Chat) string {
+		out := ""
+		for _, c := range cs {
+			out += c.Id
+		}
+		return out
+	}
+	if got := ids(sorted(chats, sortRecent)); got != "132" {
+		t.Fatalf("recent: %s", got)
+	}
+	if got := ids(sorted(chats, sortUnread)); got != "321" {
+		t.Fatalf("unread first: %s", got)
+	}
+	if got := ids(sorted(chats, sortName)); got != "231" {
+		t.Fatalf("name: %s", got)
+	}
+	if m, ok := parseSort("unread"); !ok || m != sortUnread {
+		t.Fatal("parseSort unread")
+	}
+}
