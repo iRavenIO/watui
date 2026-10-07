@@ -406,6 +406,7 @@ func openChat(c messages.Chat) {
 		return
 	}
 	current = c
+	list.keep = c.Id
 	replyTo = nil
 	updateReplyBar()
 	conv.SetChat(c, sessionManager.Messages(c.Id))
@@ -414,6 +415,9 @@ func openChat(c messages.Chat) {
 	sessionManager.CommandChannel <- messages.Command{Name: "select", Params: []string{c.Id}}
 	if c.Unread > 0 {
 		sessionManager.CommandChannel <- messages.Command{Name: "read"} // like WhatsApp Web
+	}
+	if n := len(conv.msgs); n > 0 && n < 20 {
+		sessionManager.CommandChannel <- messages.Command{Name: "backlog"} // fill in older messages
 	}
 	setFocusConv(true)
 	refreshStatus()
@@ -541,6 +545,9 @@ func runCommand(line string) {
 		if n := conv.Find(strings.Join(params, " ")); n == 0 {
 			flash("not found")
 		}
+	case "sync":
+		sessionManager.CommandChannel <- messages.Command{Name: name}
+		right.SwitchToPage("log")
 	case "search", "info", "colorlist":
 		sessionManager.CommandChannel <- messages.Command{Name: name, Params: params}
 		right.SwitchToPage("log")
@@ -638,7 +645,7 @@ func showHelp() {
 [#a6e3a1::b]Commands[-::-]
   [::b]:q[::-] quit   [::b]:read[::-] mark read   [::b]:backlog[::-] older messages   [::b]:search[::-] text in all chats
   [::b]:find[::-] text in this chat   [::b]:upload :sendimage :sendvideo :sendaudio[::-] path
-  [::b]:log[::-] app messages   [::b]:commands[::-] everything else (groups, reset, logout…)
+  [::b]:sync[::-] fetch missing history   [::b]:log[::-] app messages   [::b]:commands[::-] everything else (groups, reset, logout…)
 `
 	tv := tview.NewTextView().SetDynamicColors(true).SetText(text)
 	tv.SetBorder(true).SetTitle(" Help ").SetBorderColor(th.accent)
@@ -658,6 +665,7 @@ func printCommands() {
 		" connect / disconnect / logout / reset   (re)connect, close, forget the login, link again",
 		" backlog   load older messages of this chat",
 		" read      mark this chat read",
+		" sync      ask your phone for older messages of every chat (chats with no message at all need :reset)",
 		" search <text>   search every loaded chat",
 		" upload / sendimage / sendvideo / sendaudio <path>",
 		" leave, create <user-id>… <subject>, subject <text>, add / remove / admin / removeadmin <user-id>",

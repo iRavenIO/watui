@@ -61,9 +61,10 @@ func TestWhenShort(t *testing.T) {
 func TestChatListFilters(t *testing.T) {
 	l := NewChatList()
 	l.SetChats([]messages.Chat{
-		{Id: "1", Name: "Ali", Unread: 2},
-		{Id: "2", Name: "Family", IsGroup: true},
-		{Id: "3", Name: "علی رضایی", Unread: 1},
+		{Id: "1", Name: "Ali", Unread: 2, LastMessage: 5},
+		{Id: "2", Name: "Family", IsGroup: true, LastMessage: 4},
+		{Id: "3", Name: "علی رضایی", Unread: 1, LastMessage: 3},
+		{Id: "4", Name: "Never wrote"},
 	})
 	if len(l.shown) != 3 || l.UnreadChats() != 2 {
 		t.Fatalf("shown %d unread %d", len(l.shown), l.UnreadChats())
@@ -183,5 +184,17 @@ func TestSortModes(t *testing.T) {
 	}
 	if m, ok := parseSort("unread"); !ok || m != sortUnread {
 		t.Fatal("parseSort unread")
+	}
+}
+
+func TestContactsOnlyWhenSearched(t *testing.T) {
+	l := NewChatList()
+	l.SetChats([]messages.Chat{{Id: "1", Name: "Ali", LastMessage: 5}, {Id: "2", Name: "Bahar"}})
+	if len(l.shown) != 1 {
+		t.Fatalf("contacts without messages should be hidden: %+v", l.shown)
+	}
+	l.SetFilter("bah")
+	if len(l.shown) != 1 || l.Current().Id != "2" {
+		t.Fatalf("search should find the contact: %+v", l.shown)
 	}
 }

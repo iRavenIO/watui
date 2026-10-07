@@ -369,6 +369,8 @@ func (sm *SessionManager) execCommand(command Command) {
 		sm.loadBacklog()
 	case "search":
 		sm.searchAll(strings.Join(command.Params, " "))
+	case "sync":
+		sm.syncHistory()
 	case "reply":
 		if checkParam(command.Params, 2) {
 			sm.sendReply(sm.currentReceiver, command.Params[0], strings.Join(command.Params[1:], " "))
@@ -873,6 +875,59 @@ func (sm *SessionManager) mergeHiddenIdChats() {
 	}
 }
 
+// requestHistory asks your phone for the messages before anchor in a chat.
+// The answer arrives later, as a history sync event.
+func (sm *SessionManager) requestHistory(chatID string, anchor Message, count int) error {
+	jid, err := types.ParseJID(chatID)
+	if err != nil {
+		return err
+	}
+	sender := types.EmptyJID
+	if anchor.SenderId != "" {
+		if p, err := types.ParseJID(anchor.SenderId); err == nil {
+			sender = p
+		}
+	}
+	req := sm.client.BuildHistorySyncRequest(&types.MessageInfo{
+		MessageSource: types.MessageSource{Chat: jid, Sender: sender, IsFromMe: anchor.FromMe, IsGroup: jid.Server == types.GroupServer},
+		ID:            types.MessageID(anchor.Id),
+		Timestamp:     time.Unix(int64(anchor.Timestamp), 0),
+	}, count)
+	_, err = sm.client.SendPeerMessage(context.Background(), req)
+	return err
+}
+
+// syncHistory fills in chats from your phone. WhatsApp can only send older
+// messages of a chat we already have at least one message from; chats with
+// none come only with the full history sent when the app is linked.
+func (sm *SessionManager) syncHistory() {
+	if sm.client == nil || !sm.client.IsConnected() {
+		sm.uiHandler.PrintError(errors.New("not connected to WhatsApp"))
+		return
+	}
+	asked, empty := 0, 0
+	for _, c := range sm.db.GetChatIds() {
+		oldest, ok := sm.db.GetOldestMessage(c.Id)
+		if !ok {
+			empty++
+			continue
+		}
+		if len(sm.db.GetMessages(c.Id)) >= 50 || asked >= 40 {
+			continue
+		}
+		if err := sm.requestHistory(c.Id, oldest, 50); err != nil {
+			sm.uiHandler.PrintError(fmt.Errorf("history for %s: %v", c.Name, err))
+			continue
+		}
+		asked++
+		time.Sleep(700 * time.Millisecond) // do not flood the phone
+	}
+	sm.uiHandler.PrintText(fmt.Sprintf("Asked your phone for older messages in %d chats; they arrive over the next minute.", asked))
+	if empty > 0 {
+		sm.uiHandler.PrintText(fmt.Sprintf("%d chats have no message here yet. WhatsApp only sends those in the full history right after linking: run :reset and scan the QR code once.", empty))
+	}
+}
+
 // Chats returns the known chats, newest activity first.
 func (sm *SessionManager) Chats() []Chat { return sm.db.GetChatIds() }
 
@@ -1162,7 +1217,14 @@ func (eh *eventHandler) handleHistorySync(evt *events.HistorySync) {
 		return
 	}
 
+	added, chats := 0, 0
+	defer func() {
+		if added > 0 || chats > 0 {
+			eh.sm.uiHandler.PrintText(fmt.Sprintf("History from WhatsApp (%s): %d chats, %d messages", strings.ToLower(evt.Data.GetSyncType().String()), chats, added))
+		}
+	}()
 	for _, conv := range evt.Data.GetConversations() {
+		chats++
 		chatID := conv.GetID()
 		if chatID == "" {
 			chatID = conv.GetNewJID()
@@ -1211,7 +1273,9 @@ func (eh *eventHandler) handleHistorySync(evt *events.HistorySync) {
 			if !ok || action != "" {
 				continue
 			}
-			eh.sm.db.AddMessage(msg, false)
+			if eh.sm.db.AddMessage(msg, false) {
+				added++
+			}
 		}
 		eh.sm.db.UpdateChatUnread(chatID, int(conv.GetUnreadCount()))
 	}

@@ -27,6 +27,7 @@ type ChatList struct {
 	unreadOnly bool
 	sortBy     sortMode
 	filter     string
+	keep       string // the open chat, shown even without messages
 	focused    bool
 }
 
@@ -115,6 +116,11 @@ func saveSort(m sortMode) {
 func (l *ChatList) apply() {
 	l.shown = l.shown[:0]
 	for _, c := range sorted(l.all, l.sortBy) {
+		// Like WhatsApp Web, the list holds conversations; contacts you
+		// never wrote to only turn up when you search for them.
+		if l.filter == "" && c.LastMessage == 0 && c.Unread == 0 && c.Id != l.keep {
+			continue
+		}
 		if l.unreadOnly && c.Unread == 0 {
 			continue
 		}
