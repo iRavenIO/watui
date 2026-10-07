@@ -284,6 +284,7 @@ func safeReadClipboard() (clip string, err error) {
 }
 
 func handleQuit(ev *tcell.EventKey) *tcell.EventKey {
+	sessionManager.Flush() // unread counts must survive the restart
 	sessionManager.CommandChannel <- messages.Command{"disconnect", nil}
 	app.Stop()
 	return nil
@@ -548,6 +549,7 @@ func EnterCommand(key tcell.Key) {
 		return
 	}
 	if sndTxt == cmdPrefix+"quit" {
+		sessionManager.Flush()
 		sessionManager.CommandChannel <- messages.Command{"disconnect", nil}
 		app.Stop()
 		return
@@ -704,7 +706,6 @@ func getTextMessageString(msg *messages.Message) string {
 	colorMe := config.Config.Colors.ChatMe
 	colorContact := config.Config.Colors.ChatContact
 	out := ""
-	stamp := timeString(msg.Timestamp)
 	who := "Me"
 	if !msg.FromMe {
 		who = rtlLines(msg.ContactShort)
@@ -712,7 +713,7 @@ func getTextMessageString(msg *messages.Message) string {
 	text := tview.Escape(rtlLines(msg.Text))
 	if hasRTL(msg.Text) {
 		// Wrap it ourselves, aligned under the start of the message.
-		indent := runewidth.StringWidth("(" + stamp + ") " + who + ": ")
+		indent := runewidth.StringWidth(who + ": ")
 		_, _, width, _ := textView.GetInnerRect()
 		if width-indent >= 10 {
 			lines := wrapRTL(msg.Text, width-indent)
@@ -729,9 +730,9 @@ func getTextMessageString(msg *messages.Message) string {
 	out += msg.Id
 	out += "\"]"
 	if msg.FromMe { //msg from me
-		out += "[-::d](" + stamp + ") [" + colorMe + "::b]Me: [-::-]" + text
+		out += "[" + colorMe + "::b]Me: [-::-]" + text
 	} else { // message from others
-		out += "[-::d](" + stamp + ") [" + colorContact + "::b]" + tview.Escape(who) + ": [-::-]" + text
+		out += "[" + colorContact + "::b]" + tview.Escape(who) + ": [-::-]" + text
 	}
 	out += "[\"\"]"
 	return out

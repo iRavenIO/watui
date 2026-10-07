@@ -33,6 +33,7 @@ var urlPattern = regexp.MustCompile(`https?://[^\s]+`)
 // SessionManager deals with the connection and receives commands from the UI.
 type SessionManager struct {
 	db              *MessageDatabase
+	storePath       string // where the database is saved
 	currentReceiver string
 	uiHandler       UiMessageHandler
 	client          *whatsmeow.Client
@@ -53,6 +54,14 @@ type SessionManager struct {
 func (sm *SessionManager) Init(handler UiMessageHandler) {
 	sm.db = &MessageDatabase{}
 	sm.db.Init()
+	if path, err := storePath(); err == nil {
+		sm.storePath = path
+		// The UI is not up yet, so a broken file is set aside, not reported.
+		if err := sm.db.Load(path); err != nil {
+			os.Rename(path, path+".bad")
+		}
+		go sm.saveLoop(path)
+	}
 	sm.uiHandler = handler
 	sm.BatteryChannel = make(chan BatteryMsg, 10)
 	sm.StatusChannel = make(chan StatusMsg, 10)
@@ -324,6 +333,7 @@ func (sm *SessionManager) getChatName(jid types.JID) string {
 }
 
 func (sm *SessionManager) disconnect() error {
+	sm.Flush()
 	if sm.client != nil && sm.client.IsConnected() {
 		sm.client.Disconnect()
 		sm.StatusChannel <- StatusMsg{false, nil}
@@ -995,6 +1005,17 @@ func (eh *eventHandler) Handle(evt interface{}) {
 		eh.handleLiveMessage(v)
 	case *events.HistorySync:
 		eh.handleHistorySync(v)
+	case *events.Receipt:
+		// Your phone read these messages.
+		if v.IsFromMe && (v.Type == types.ReceiptTypeRead || v.Type == types.ReceiptTypeReadSelf) {
+			if eh.sm.db.MarkMessagesRead(v.Chat.String(), v.MessageIDs) {
+				eh.sm.uiHandler.SetChats(eh.sm.db.GetChatIds())
+			}
+		}
+	case *events.MarkChatAsRead:
+		// A chat was marked read or unread on another device.
+		eh.sm.db.SetChatMarkedUnread(v.JID.String(), !v.Action.GetRead())
+		eh.sm.uiHandler.SetChats(eh.sm.db.GetChatIds())
 	case *events.Connected:
 		eh.sm.StatusChannel <- StatusMsg{true, nil}
 	case *events.Disconnected:

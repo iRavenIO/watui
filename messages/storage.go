@@ -15,6 +15,8 @@ type MessageDatabase struct {
 	chats        map[string]Chat
 	contacts     map[string]Contact
 
+	dirty int32 // set when something changed since the last save
+
 	contactLock sync.RWMutex
 	chatLock    sync.RWMutex
 	messageLock sync.RWMutex
@@ -30,6 +32,7 @@ func (md *MessageDatabase) Init() {
 
 // AddMessage stores a message and updates related chat state.
 func (md *MessageDatabase) AddMessage(msg Message, markUnread bool) bool {
+	md.touch()
 	md.messageLock.Lock()
 	defer md.messageLock.Unlock()
 
@@ -113,6 +116,7 @@ func (md *MessageDatabase) updateChatFromMessageLocked(msg Message, markUnread b
 
 // AddChat adds or updates a chat in the database.
 func (md *MessageDatabase) AddChat(chat Chat) {
+	md.touch()
 	md.chatLock.Lock()
 	defer md.chatLock.Unlock()
 
@@ -133,6 +137,7 @@ func (md *MessageDatabase) AddChat(chat Chat) {
 
 // UpdateChatUnread syncs unread counts from external sources such as history sync.
 func (md *MessageDatabase) UpdateChatUnread(chatID string, unread int) {
+	md.touch()
 	md.messageLock.Lock()
 	defer md.messageLock.Unlock()
 
@@ -178,6 +183,7 @@ func (md *MessageDatabase) lastIncomingMessageIDsLocked(chatID string, limit int
 
 // MarkChatRead clears unread state for the given chat and returns the unread messages that were cleared.
 func (md *MessageDatabase) MarkChatRead(chatID string) []Message {
+	md.touch()
 	md.messageLock.Lock()
 	defer md.messageLock.Unlock()
 
@@ -207,6 +213,7 @@ func (md *MessageDatabase) MarkChatRead(chatID string) []Message {
 
 // MarkMessageRevoked updates a message to show that it was revoked.
 func (md *MessageDatabase) MarkMessageRevoked(messageID string) bool {
+	md.touch()
 	md.messageLock.Lock()
 	defer md.messageLock.Unlock()
 
@@ -224,6 +231,7 @@ func (md *MessageDatabase) MarkMessageRevoked(messageID string) bool {
 
 // AddContact adds or updates a contact in the database.
 func (md *MessageDatabase) AddContact(contact Contact) {
+	md.touch()
 	md.contactLock.Lock()
 	defer md.contactLock.Unlock()
 
@@ -415,4 +423,65 @@ func (md *MessageDatabase) Search(query string) []Message {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Timestamp > out[j].Timestamp })
 	return out
+}
+
+// MarkMessagesRead clears the unread flag of the given messages, for read
+// receipts sent from your other devices (the phone).
+func (md *MessageDatabase) MarkMessagesRead(chatID string, ids []string) bool {
+	md.touch()
+	md.messageLock.Lock()
+	defer md.messageLock.Unlock()
+	want := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		want[id] = true
+	}
+	msgs := md.messages[chatID]
+	changed := false
+	for i, m := range msgs {
+		if m.Unread && want[m.Id] {
+			m.Unread = false
+			msgs[i] = m
+			md.messagesById[m.Id] = m
+			changed = true
+		}
+	}
+	md.chatLock.Lock()
+	defer md.chatLock.Unlock()
+	chat, ok := md.chats[chatID]
+	if !ok {
+		return changed
+	}
+	unread := 0
+	for _, m := range msgs {
+		if m.Unread {
+			unread++
+		}
+	}
+	// Counts from the history sync can cover messages we never loaded; a
+	// read receipt for the newest message means the whole chat is read.
+	if newest := len(msgs) - 1; newest >= 0 && want[msgs[newest].Id] {
+		unread = 0
+	}
+	if unread < chat.Unread || unread == 0 {
+		chat.Unread = unread
+		md.chats[chatID] = chat
+		changed = true
+	}
+	return changed
+}
+
+// SetChatUnread marks a chat read (0) or, when marked unread elsewhere,
+// makes sure it shows at least one unread message.
+func (md *MessageDatabase) SetChatMarkedUnread(chatID string, unread bool) {
+	if !unread {
+		md.MarkChatRead(chatID)
+		return
+	}
+	md.touch()
+	md.chatLock.Lock()
+	defer md.chatLock.Unlock()
+	if chat, ok := md.chats[chatID]; ok && chat.Unread == 0 {
+		chat.Unread = 1
+		md.chats[chatID] = chat
+	}
 }

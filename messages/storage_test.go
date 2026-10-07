@@ -111,3 +111,46 @@ func TestSearch(t *testing.T) {
 		t.Fatal("empty query must find nothing")
 	}
 }
+
+func TestPersistRoundTrip(t *testing.T) {
+	db := MessageDatabase{}
+	db.Init()
+	db.AddChat(Chat{Id: "a@s.whatsapp.net", Name: "Ali", Unread: 5, LastMessage: 9}) // + the new message below = 6
+	db.AddMessage(Message{Id: "m1", ChatId: "a@s.whatsapp.net", Text: "سلام", Timestamp: 9}, true)
+	path := t.TempDir() + "/store.json"
+	if err := db.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	back := MessageDatabase{}
+	back.Init()
+	if err := back.Load(path); err != nil {
+		t.Fatal(err)
+	}
+	chats := back.GetChatIds()
+	if len(chats) != 1 || chats[0].Unread != 6 || chats[0].Name != "Ali" {
+		t.Fatalf("chats after reload: %+v", chats)
+	}
+	if msgs := back.GetMessages("a@s.whatsapp.net"); len(msgs) != 1 || msgs[0].Text != "سلام" || !msgs[0].Unread {
+		t.Fatalf("messages after reload: %+v", msgs)
+	}
+}
+
+func TestMarkMessagesRead(t *testing.T) {
+	db := MessageDatabase{}
+	db.Init()
+	db.AddChat(Chat{Id: "c", Unread: 40}) // count from history sync, most messages never loaded
+	db.AddMessage(Message{Id: "1", ChatId: "c", Timestamp: 1}, true)
+	db.AddMessage(Message{Id: "2", ChatId: "c", Timestamp: 2}, true)
+	db.MarkMessagesRead("c", []string{"1"})
+	if u := db.GetChatIds()[0].Unread; u != 1 {
+		t.Fatalf("after reading one of two: unread %d, want 1", u)
+	}
+	db.MarkMessagesRead("c", []string{"2"})
+	if u := db.GetChatIds()[0].Unread; u != 0 {
+		t.Fatalf("after reading the newest: unread %d, want 0", u)
+	}
+	db.SetChatMarkedUnread("c", true)
+	if u := db.GetChatIds()[0].Unread; u != 1 {
+		t.Fatalf("marked unread: %d, want 1", u)
+	}
+}
