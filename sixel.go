@@ -22,7 +22,7 @@ import (
 )
 
 // Profile pictures. In terminals that speak Sixel (foot) they are real
-// pictures, cut into circles; elsewhere the views draw coloured initials.
+// pictures, cut into circles; elsewhere, and while one loads, a grey icon.
 //
 // Views call avatarSpot() while drawing to say where a picture goes; after
 // the frame is drawn, paintAvatars() puts the pictures there and locks those
@@ -96,8 +96,21 @@ func avatarSpot(x, y, w, h int, id string) bool {
 	return true
 }
 
+var lastW, lastH int
+
 func beforeDraw(screen tcell.Screen) bool {
 	spots = spots[:0]
+	// A resize repaints the whole screen and wipes every picture.
+	if w, h := screen.Size(); w != lastW || h != lastH {
+		lastW, lastH = w, h
+		if cw, ch := cellPixels(); cw > 0 {
+			for pos, key := range painted {
+				pw, ph := spotCells(key, cw, ch)
+				screen.LockRegion(pos[0], pos[1], pw, ph, false)
+			}
+		}
+		painted = map[[2]int]string{}
+	}
 	return false
 }
 
@@ -147,9 +160,10 @@ func paintAvatars(screen tcell.Screen) {
 			data = buf.String()
 			sixelCache[key] = data
 		}
-		if painted[pos] != "" {
-			clear(sp.x, sp.y, sp.w, sp.h) // the new one has transparent corners
-		}
+		// The picture has transparent corners, so whatever the cells showed
+		// before (a placeholder, another picture) would shine through; and
+		// locked cells are never repainted by tcell. Wipe them first.
+		clear(sp.x, sp.y, sp.w, sp.h)
 		screen.LockRegion(sp.x, sp.y, sp.w, sp.h, true)
 		fmt.Fprintf(tty, "\x1b7\x1b[%d;%dH%s\x1b8", sp.y+1, sp.x+1, data)
 	}
@@ -157,15 +171,19 @@ func paintAvatars(screen tcell.Screen) {
 		if _, still := now[pos]; !still && key != "" {
 			// Gone (scrolled, chat closed): unlock and wipe. The size comes
 			// from the key's pixel side.
-			var side int
-			fmt.Sscanf(key[strings.LastIndex(key, "@")+1:], "%d", &side)
-			h := (side + ch - 1) / ch
-			w := (side + cw - 1) / cw
+			w, h := spotCells(key, cw, ch)
 			screen.LockRegion(pos[0], pos[1], w, h, false)
 			clear(pos[0], pos[1], w, h)
 		}
 	}
 	painted = now
+}
+
+// spotCells is the cells a painted picture covers, from its cache key.
+func spotCells(key string, cw, ch int) (int, int) {
+	var side int
+	fmt.Sscanf(key[strings.LastIndex(key, "@")+1:], "%d", &side)
+	return (side + cw - 1) / cw, (side + ch - 1) / ch
 }
 
 func loadImage(path string) image.Image {

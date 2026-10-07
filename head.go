@@ -39,7 +39,7 @@ func (h *ChatHeader) Draw(s tcell.Screen) {
 	}
 	aw := avatarCols(3)
 	if !avatarSpot(x+1, y, aw, 3, c.Id) {
-		drawInitials(s, x+1, y, aw, 3, c)
+		drawPlaceholder(s, x+1, y, aw, 3, c)
 	}
 	tx := x + aw + 3
 	put(s, tx, y, x+w, visual(clip(chatName(c), x+w-tx)), base.Bold(true))

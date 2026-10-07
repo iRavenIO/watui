@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/normen/whatscli/messages"
@@ -147,17 +146,17 @@ func lastLine(c messages.Chat) string {
 	return text
 }
 
-// initials is what the picture-less avatar shows.
-func initials(name string) string {
-	for _, r := range name {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			return string(unicode.ToUpper(r))
-		}
+// drawPlaceholder stands in for a missing picture: a plain grey person or
+// group icon, no coloured block.
+func drawPlaceholder(s tcell.Screen, x, y, w, h int, c messages.Chat) {
+	icon := "\U000F0004"
+	if c.IsGroup {
+		icon = "\U000F0849"
 	}
-	return "?"
+	put(s, x+(w-1)/2, y+(h-1)/2, x+w, icon, th.style().Foreground(th.muted))
 }
 
-// avatarColor gives every chat its own steady colour.
+// avatarColor gives every group member's name its own steady colour.
 func avatarColor(id string) tcell.Color {
 	palette := []tcell.Color{th.accent, th.green, th.yellow, th.red, tcell.GetColor("#cba6f7"), tcell.GetColor("#94e2d5")}
 	h := 0
@@ -168,15 +167,6 @@ func avatarColor(id string) tcell.Color {
 		h = -h
 	}
 	return palette[h%len(palette)]
-}
-
-// drawInitials is the avatar fallback: a coloured block with a letter.
-func drawInitials(s tcell.Screen, x, y, w, h int, c messages.Chat) {
-	st := tcell.StyleDefault.Background(avatarColor(c.Id)).Foreground(th.bg).Bold(true)
-	for r := 0; r < h; r++ {
-		fill(s, x, y+r, w, ' ', st)
-	}
-	put(s, x+w/2, y+(h-1)/2, x+w, initials(chatName(c)), st)
 }
 
 func (l *ChatList) Draw(s tcell.Screen) {
@@ -232,7 +222,7 @@ func (l *ChatList) Draw(s tcell.Screen) {
 			}
 		}
 		if !avatarSpot(x+1, ry, aw, 2, c.Id) {
-			drawInitials(s, x+1, ry, aw, 2, c)
+			drawPlaceholder(s, x+1, ry, aw, 2, c)
 		}
 		tx := x + aw + 2
 		// First line: name and time.
@@ -246,10 +236,7 @@ func (l *ChatList) Draw(s tcell.Screen) {
 		if c.Unread > 0 {
 			nameSt = nameSt.Bold(true)
 		}
-		icon := ""
-		if c.IsGroup {
-			icon = "\U000F0849 "
-		}
+		icon := "" // WhatsApp Web shows no icon next to the name
 		put(s, tx, ry, x+w-width(when)-2, icon+visual(clip(chatName(c), x+w-width(when)-2-tx-width(icon))), nameSt)
 		// Second line: the last message and the badge.
 		badge := ""
