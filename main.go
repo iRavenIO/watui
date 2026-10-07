@@ -436,7 +436,7 @@ func send() {
 	input.SetText("")
 	replyTo = nil
 	updateReplyBar()
-	conv.Last()
+	conv.ClearSelection() // follow the newest message, where yours will appear
 }
 
 func messageCommand(cmd string) {

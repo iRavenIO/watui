@@ -1,12 +1,14 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gdamore/tcell/v2"
 	"github.com/normen/whatscli/messages"
 )
 
@@ -196,5 +198,57 @@ func TestContactsOnlyWhenSearched(t *testing.T) {
 	l.SetFilter("bah")
 	if len(l.shown) != 1 || l.Current().Id != "2" {
 		t.Fatalf("search should find the contact: %+v", l.shown)
+	}
+}
+
+// newestVisible draws the conversation and reports whether text shows.
+func newestVisible(t *testing.T, c *Conversation, text string) bool {
+	t.Helper()
+	scr := tcell.NewSimulationScreen("UTF-8")
+	if err := scr.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer scr.Fini()
+	scr.SetSize(80, 14)
+	c.SetRect(0, 0, 80, 14)
+	c.Draw(scr)
+	scr.Show()
+	cells, w, h := scr.GetContents()
+	for y := 0; y < h; y++ {
+		var sb strings.Builder
+		for x := 0; x < w; x++ {
+			if len(cells[y*w+x].Runes) > 0 {
+				sb.WriteRune(cells[y*w+x].Runes[0])
+			}
+		}
+		if strings.Contains(sb.String(), text) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestNewMessagesScrollIntoView(t *testing.T) {
+	c := NewConversation()
+	var msgs []messages.Message
+	for i := 0; i < 20; i++ {
+		msgs = append(msgs, messages.Message{Id: fmt.Sprint(i), Text: fmt.Sprint("old message ", i), Timestamp: uint64(time.Now().Unix())})
+	}
+	c.SetChat(messages.Chat{Id: "x"}, msgs)
+	newestVisible(t, c, "")
+	c.Last() // the newest message selected (after G, or the old send)
+	c.Add(messages.Message{Id: "sent", Text: "my new message", FromMe: true, Timestamp: uint64(time.Now().Unix())})
+	if !newestVisible(t, c, "my new message") {
+		t.Fatal("a message you send must scroll into view")
+	}
+	c.Add(messages.Message{Id: "reply", Text: "their reply", Timestamp: uint64(time.Now().Unix())})
+	if !newestVisible(t, c, "their reply") {
+		t.Fatal("a reply must scroll into view")
+	}
+	// Reading older messages: a new one must not yank the view away.
+	c.First()
+	c.Add(messages.Message{Id: "later", Text: "while reading", Timestamp: uint64(time.Now().Unix())})
+	if newestVisible(t, c, "while reading") {
+		t.Fatal("while reading old messages the view should stay put")
 	}
 }

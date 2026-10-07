@@ -55,12 +55,18 @@ func (c *Conversation) SetChat(chat messages.Chat, msgs []messages.Message) {
 	}
 }
 
+// Add shows a new message. When the view was following the newest message
+// (you were at the bottom, or just sent something), it keeps following, so
+// the new one comes into view.
 func (c *Conversation) Add(m messages.Message) {
 	for i := range c.msgs {
 		if c.msgs[i].Id == m.Id {
 			c.msgs[i] = m
 			return
 		}
+	}
+	if c.follow && c.sel == len(c.msgs)-1 {
+		c.sel = -1 // the newest was selected: keep following, not that one
 	}
 	c.msgs = append(c.msgs, m)
 }
@@ -321,7 +327,7 @@ func (c *Conversation) Draw(s tcell.Screen) {
 		return
 	}
 	maxTop := max(0, len(lines)-h)
-	if c.follow && c.sel < 0 || c.follow && c.sel == len(c.msgs)-1 {
+	if c.follow {
 		c.top = maxTop
 	}
 	if c.sel >= 0 {
