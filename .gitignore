@@ -2,3 +2,4 @@
 watui
 watui.exe
 dist/
+.go/
