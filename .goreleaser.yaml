@@ -1,0 +1,84 @@
+version: 2
+project_name: watui
+
+builds:
+  - env: [CGO_ENABLED=0]
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.VERSION={{ .Tag }}"]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files: [LICENSE, README.md]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude: ["^Merge "]
+
+nfpms:
+  - package_name: watui
+    vendor: kousha
+    maintainer: kousha <kousha@iraven.io>
+    homepage: https://gitlab.com/koushamad/watui
+    description: WhatsApp in the terminal
+    license: MIT
+    formats: [deb, rpm, apk, archlinux]
+    file_name_template: "{{ .ConventionalFileName }}"
+    contents:
+      - src: LICENSE
+        dst: /usr/share/licenses/watui/LICENSE
+
+homebrew_casks:
+  - name: watui
+    homepage: https://gitlab.com/koushamad/watui
+    description: WhatsApp in the terminal
+    license: MIT
+    repository:
+      owner: koushamad
+      name: homebrew-tap
+      git:
+        url: git@gitlab.com:koushamad/homebrew-tap.git
+        private_key: '{{ index .Env "TAP_SSH_KEY" }}'
+    commit_author:
+      name: kousha
+      email: kousha@iraven.io
+    skip_upload: '{{ if isEnvSet "TAP_SSH_KEY" }}false{{ else }}true{{ end }}'
+    # The binaries are not signed by Apple, so clear the download quarantine.
+    hooks:
+      post:
+        install: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/watui"]
+          end
+
+aurs:
+  - name: watui-bin
+    homepage: https://gitlab.com/koushamad/watui
+    description: WhatsApp in the terminal
+    license: MIT
+    maintainers: ["kousha <kousha@iraven.io>"]
+    private_key: '{{ index .Env "AUR_SSH_KEY" }}'
+    git_url: ssh://aur@aur.archlinux.org/watui-bin.git
+    commit_author:
+      name: kousha
+      email: kousha@iraven.io
+    skip_upload: '{{ if isEnvSet "AUR_SSH_KEY" }}false{{ else }}true{{ end }}'
+    package: |-
+      install -Dm755 "./watui" "${pkgdir}/usr/bin/watui"
+      install -Dm644 "./LICENSE" "${pkgdir}/usr/share/licenses/watui/LICENSE"
+
+release:
+  gitlab:
+    owner: koushamad
+    name: watui
+
+gitlab_urls:
+  use_job_token: true
+  use_package_registry: true
