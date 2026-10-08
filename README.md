@@ -57,20 +57,29 @@ Heres some things you might expect to work that don't. Plus some other things I 
 Similar but more features:
 - [Nchat](https://github.com/d99kris/nchat)
 
-## Installation
+## Install
 
-How to get it running and how to use it
+| System | Command |
+|---|---|
+| macOS, or Linux with Homebrew | `brew tap koushamad/tap https://gitlab.com/koushamad/homebrew-tap` then `brew install watui` |
+| Arch, Omarchy, Manjaro | `yay -S watui-bin` |
+| Debian, Ubuntu, Mint | add the apt repository, then `sudo apt install watui` |
+| Fedora, RHEL, openSUSE | add the rpm repository, then `sudo dnf install watui` (or `zypper`) |
+| Alpine | add the apk repository, then `apk add watui` |
+| Any Mac or Linux | `curl -fsSL https://koushamad.gitlab.io/packages/install.sh \| sh -s watui` |
+| Go 1.27+ | `go install gitlab.com/koushamad/watui@latest` |
 
-### Single binary (macOS and Linux)
+Adding the apt, rpm or apk repository is one copy and paste each, on
+https://koushamad.gitlab.io/packages. Every release is also on the
+[releases page](https://gitlab.com/koushamad/watui/-/releases) as plain
+archives for macOS and Linux (amd64 and arm64) with checksums.
 
-Build one self-contained binary per platform, no C compiler and nothing else
-to install (`CGO_ENABLED=0`):
+### From source
 
-- `make dist` writes `dist/watui-{darwin,linux}-{arm64,amd64}`
-- macOS: pick `darwin-arm64` (Apple silicon) or `darwin-amd64` (Intel), then
-  `chmod +x watui-darwin-arm64 && xattr -d com.apple.quarantine watui-darwin-arm64`
-  (the binary is not signed), and move it into your PATH as `watui`
-- Linux: pick `linux-arm64` or `linux-amd64`, `chmod +x`, and move it into your PATH as `watui`
+`make dist` writes `dist/watui-{darwin,linux}-{arm64,amd64}`, one
+self-contained file per platform with no C compiler involved
+(`CGO_ENABLED=0`). A binary downloaded with a browser on a Mac may need
+`xattr -d com.apple.quarantine watui` once.
 
 Platform notes: macOS uses `pbcopy`/`pbpaste`, `open` and `osascript` (all built
 in). Linux uses `wl-copy`/`wl-paste` on Wayland or `xclip`/`xsel` on X11 for the
@@ -81,27 +90,6 @@ Linux); `WATUI_SIXEL=1` forces it on, `0` off. Config and data live under
 `~/Library/Application Support` on macOS and `~/.config` / `~/.local/share` on
 Linux. The `show_command` for image previews defaults to `jp2a`, which you
 install separately if you want it.
-
-### Upstream whatscli releases
-
-The original whatscli (without this fork's changes) is released here:
-
-- Download a release
-- Put the binary in your PATH (optional)
-- Run with `whatscli`
-- Scan the QR code with WhatsApp on your phone (resize shell or change font size to see whole code)
-
-### Package Managers (upstream whatscli)
-
-Some ways to install via package managers are supported but the installed version might be out of date.
-
-#### MacOS (homebrew)
-
-- `brew install normen/tap/whatscli`
-
-#### Arch Linux (AUR)
-
-- `https://aur.archlinux.org/packages/whatscli/`
 
 ## Usage
 
