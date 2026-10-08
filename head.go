@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
-	"github.com/normen/whatscli/messages"
 	"github.com/rivo/tview"
+	"gitlab.com/koushamad/watui/messages"
 )
 
 // ChatHeader sits above the conversation: picture, name, and what kind of

@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v2"
-	"github.com/normen/whatscli/config"
-	"github.com/normen/whatscli/messages"
 	"github.com/rivo/tview"
+	"gitlab.com/koushamad/watui/config"
+	"gitlab.com/koushamad/watui/messages"
 )
 
 var VERSION string = "v1.1.6"

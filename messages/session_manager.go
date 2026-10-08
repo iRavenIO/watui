@@ -17,9 +17,9 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/gen2brain/beeep"
-	"github.com/normen/whatscli/config"
-	"github.com/normen/whatscli/qrcode"
 	"github.com/rivo/tview"
+	"gitlab.com/koushamad/watui/config"
+	"gitlab.com/koushamad/watui/qrcode"
 	"go.mau.fi/whatsmeow"
 	waProto "go.mau.fi/whatsmeow/binary/proto"
 	"go.mau.fi/whatsmeow/store/sqlstore"

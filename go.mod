@@ -1,4 +1,4 @@
-module github.com/normen/whatscli
+module gitlab.com/koushamad/watui
 
 go 1.26.0
 

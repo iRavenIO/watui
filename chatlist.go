@@ -9,8 +9,8 @@ import (
 
 	"github.com/adrg/xdg"
 	"github.com/gdamore/tcell/v2"
-	"github.com/normen/whatscli/messages"
 	"github.com/rivo/tview"
+	"gitlab.com/koushamad/watui/messages"
 )
 
 // ChatList is the left column, laid out like WhatsApp Web: picture, name,

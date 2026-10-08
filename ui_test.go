@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v2"
-	"github.com/normen/whatscli/messages"
+	"gitlab.com/koushamad/watui/messages"
 )
 
 func TestParseDA1(t *testing.T) {

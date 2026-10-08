@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v2"
-	"github.com/normen/whatscli/messages"
 	"github.com/rivo/tview"
+	"gitlab.com/koushamad/watui/messages"
 )
 
 // Conversation draws the open chat as message bubbles: theirs on the left,

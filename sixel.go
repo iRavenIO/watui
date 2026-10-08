@@ -16,7 +16,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/mattn/go-sixel"
-	"github.com/normen/whatscli/messages"
+	"gitlab.com/koushamad/watui/messages"
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/sys/unix"
 	"golang.org/x/term"
