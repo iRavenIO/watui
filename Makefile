@@ -18,11 +18,8 @@ get:
 update:
 	go get -u
 
-release:
-	./release.sh
-
 # One static binary per platform, no cgo: dist/watui-{darwin,linux}-{arm64,amd64}
-VERSION := $(shell sed -n 's/^var VERSION string = "\(v[^"]*\)"$$/\1/p' main.go | head -n1)
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 dist:
 	@mkdir -p dist

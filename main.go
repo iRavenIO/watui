@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -15,7 +16,8 @@ import (
 	"gitlab.com/koushamad/watui/messages"
 )
 
-var VERSION string = "v1.1.6"
+// VERSION is set at build time: -ldflags "-X main.VERSION=v1.2.0".
+var VERSION string = "dev"
 
 // The interface follows WhatsApp Web, driven like Vim:
 //
@@ -64,6 +66,10 @@ var (
 )
 
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "--version" || os.Args[1] == "-v" || os.Args[1] == "version") {
+		fmt.Println("watui", VERSION)
+		return
+	}
 	config.MigrateOldName()
 	config.InitConfig()
 	sixelOK = probeSixel()
