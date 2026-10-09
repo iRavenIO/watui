@@ -127,6 +127,24 @@ Some commands such as the `/add` and `/remove` require a "user id" as their inpu
 
 The app supports basic desktop notifications through the `gen2brain/beeep` library, to enable it set `enable_notifications = true` in `watui.config`. Set `use_terminal_bell = true` to ring your terminal's bell instead of sending a desktop notification.
 
+### From scripts and assistants
+
+While watui runs it listens on a control socket
+(`$XDG_RUNTIME_DIR/watui/control.sock`, in a folder only you can open), so
+your own scripts and assistants can use it:
+
+```
+watui unread [--json]          unread chats with their newest unread messages
+watui chats [QUERY] [--json]   chats, newest first
+watui read CHAT [N] [--json]   the newest N messages (20) of a chat
+watui send CHAT TEXT           send a text through the running watui
+```
+
+`CHAT` is a chat's name or its id (as `watui chats` prints it). A name that
+matches several chats is refused, never guessed. Reading never marks
+anything as read. Without a running watui, `unread`, `chats` and `read` use
+the saved store; `send` needs the running connection.
+
 ### Configuration
 
 Most key bindings, colors and other options can be configured in the `watui.config` file, the `/help` command shows its location.
