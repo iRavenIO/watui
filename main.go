@@ -70,6 +70,9 @@ func main() {
 		fmt.Println("watui", VERSION)
 		return
 	}
+	if remoteCommand(os.Args[1:]) {
+		return
+	}
 	config.MigrateOldName()
 	config.InitConfig()
 	sixelOK = probeSixel()
@@ -159,6 +162,7 @@ func main() {
 	if err := sessionManager.StartManager(); err != nil {
 		printError(err)
 	}
+	startControl(sessionManager)
 	app.Run()
 }
 
