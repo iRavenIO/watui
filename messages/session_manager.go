@@ -339,6 +339,17 @@ func (sm *SessionManager) getChatName(jid types.JID) string {
 	return sm.db.GetIdName(jid.String())
 }
 
+// Saved says whether someone is in the phone's contacts (has a full name
+// there, not only the name they gave themselves).
+func (sm *SessionManager) Saved(id string) bool {
+	jid, err := types.ParseJID(id)
+	if err != nil || sm.client == nil || sm.client.Store == nil || sm.client.Store.Contacts == nil {
+		return false
+	}
+	contact, err := sm.client.Store.Contacts.GetContact(context.Background(), jid)
+	return err == nil && contact.Found && contact.FullName != ""
+}
+
 func (sm *SessionManager) disconnect() error {
 	sm.Flush()
 	if sm.client != nil && sm.client.IsConnected() {

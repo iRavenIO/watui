@@ -160,7 +160,12 @@ func tellIncoming(sm *messages.SessionManager, m messages.Message) {
 	if text == "" && m.FileName != "" {
 		text = "[" + m.FileName + "]"
 	}
+	sender := m.SenderId
+	if sender == "" {
+		sender = m.ChatId
+	}
 	ev := notify.Event{Source: "watui", Kind: "message", ID: m.Id, Title: "WhatsApp message from " + who + where + ".",
+		Sender: who, Known: sm.Saved(sender), Personal: where == "",
 		Short: who + where, Detail: who + where + ": " + text, At: time.Now(), Expires: time.Now().Add(6 * time.Hour)}
 	go func() {
 		if err := notify.Send(context.Background(), setting, ev); err != nil {

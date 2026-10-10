@@ -12,7 +12,7 @@ require (
 	github.com/mattn/go-sixel v0.0.14
 	github.com/rivo/tview v0.42.0
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
-	gitlab.com/koushamad/tuikit v0.0.0-20261010233452-cf399aa8baf0
+	gitlab.com/koushamad/tuikit v0.0.0-20261010234457-826e4ca12f9f
 	go.mau.fi/whatsmeow v0.0.0-20260730092514-662ad1dc6900
 	golang.org/x/image v0.46.0
 	golang.org/x/sys v0.49.0
