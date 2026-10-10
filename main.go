@@ -657,7 +657,7 @@ func showHelp() {
   [::b]r[::-] reply   [::b]y[::-] copy text   [::b]Y[::-] copy sender id   [::b]o[::-] open file   [::b]d[::-] download
   [::b]s[::-] show image   [::b]gx[::-] open link   [::b]K[::-] info   [::b]xx[::-] delete for everyone
 
-[#a6e3a1::b]Commands[-::-] [::d](a menu as you type: tab or ↑↓ choose, enter takes; ↑ the history)[::-]
+[#a6e3a1::b]Commands[-::-] [::d](a menu as you type: tab or ↑↓ choose, enter takes)[::-]
   [::b]:chat NAME[::-] open a chat   [::b]:q[::-] quit   [::b]:read[::-] mark read   [::b]:backlog[::-] older messages   [::b]:search[::-] text in all chats
   [::b]:find[::-] text in this chat   [::b]:upload :sendimage :sendvideo :sendaudio[::-] path
   [::b]:sync[::-] fetch missing history   [::b]:log[::-] app messages   [::b]:commands[::-] everything else (groups, reset, logout…)
@@ -668,7 +668,7 @@ func showHelp() {
 	box := tview.NewFlex().
 		AddItem(nil, 0, 1, false).
 		AddItem(tview.NewFlex().SetDirection(tview.FlexRow).
-			AddItem(nil, 0, 1, false).AddItem(tv, 27, 0, false).AddItem(nil, 0, 1, false), 92, 0, false).
+			AddItem(nil, 0, 1, false).AddItem(tv, 28, 0, false).AddItem(nil, 0, 1, false), 92, 0, false).
 		AddItem(nil, 0, 1, false)
 	pages.AddPage("help", box, true, true)
 	helpVisible = true
