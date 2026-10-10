@@ -34,6 +34,10 @@ var urlPattern = regexp.MustCompile(`https?://[^\s]+`)
 
 // SessionManager deals with the connection and receives commands from the UI.
 type SessionManager struct {
+	// Incoming is called for each message from someone else that has just
+	// come (not history), from the session's own goroutine.
+	Incoming func(Message)
+
 	db              *MessageDatabase
 	storePath       string // where the database is saved
 	currentReceiver string
@@ -1217,6 +1221,9 @@ func (eh *eventHandler) handleLiveMessage(evt *events.Message) {
 
 	markUnread := !msg.FromMe && msg.ChatId != eh.sm.currentReceiver
 	isNew := eh.sm.db.AddMessage(msg, markUnread)
+	if isNew && !msg.FromMe && msg.Timestamp > uint64(time.Now().Unix()-300) && eh.sm.Incoming != nil {
+		eh.sm.Incoming(msg) // told elsewhere (susu): a message that just came
+	}
 	if msg.ChatId == eh.sm.currentReceiver {
 		if isNew {
 			eh.sm.uiHandler.NewMessage(msg)

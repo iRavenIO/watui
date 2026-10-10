@@ -145,6 +145,17 @@ matches several chats is refused, never guessed. Reading never marks
 anything as read. Without a running watui, `unread`, `chats` and `read` use
 the saved store; `send` needs the running connection.
 
+### In the background
+
+`watui serve` keeps the WhatsApp connection with no window, so messages come in
+while watui is closed (run it as a service). The commands above use it. Opening
+the window takes the connection over (WhatsApp allows one), and closing the
+window gives it back.
+
+With `notify = susu` under `[general]` in `watui.config`, every new message is
+told to susu; any other value is a command that gets the messages as JSON on
+its standard input.
+
 ### Configuration
 
 Most key bindings, colors and other options can be configured in the `watui.config` file, the `/help` command shows its location.

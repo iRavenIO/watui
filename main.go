@@ -70,14 +70,28 @@ func main() {
 		fmt.Println("watui", VERSION)
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "serve" {
+		if err := serve(); err != nil {
+			fmt.Fprintln(os.Stderr, "watui:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if remoteCommand(os.Args[1:]) {
 		return
 	}
 	config.MigrateOldName()
 	config.InitConfig()
+	session, err := sessionForWindow() // a background watui steps aside
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "watui:", err)
+		os.Exit(1)
+	}
+	defer session.Close()
 	sixelOK = probeSixel()
 	sessionManager = &messages.SessionManager{}
 	sessionManager.Init(UiHandler{})
+	sessionManager.Incoming = func(m messages.Message) { tellIncoming(sessionManager, m) }
 
 	app = tview.NewApplication()
 	tview.Borders.HorizontalFocus, tview.Borders.VerticalFocus = tview.Borders.Horizontal, tview.Borders.Vertical

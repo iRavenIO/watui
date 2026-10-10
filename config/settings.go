@@ -28,6 +28,7 @@ type General struct {
 	UseTerminalBell     bool
 	NotificationTimeout int64
 	BacklogMsgQuantity  int
+	Notify              string // tell new messages: off, susu, or a command
 }
 
 type Keymap struct {
