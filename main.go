@@ -154,7 +154,10 @@ func main() {
 		s.Fill(' ', th.style())
 		return beforeDraw(s)
 	})
-	app.SetAfterDrawFunc(paintAvatars)
+	app.SetAfterDrawFunc(func(s tcell.Screen) {
+		paintAvatars(s)
+		paintCmdline(s)
+	})
 	setMode(modeNormal)
 	go flashTicker()
 
@@ -176,12 +179,11 @@ func setMode(m mode) {
 		input.SetPlaceholder("")
 		app.SetFocus(input)
 		statusRow.SwitchToPage("status")
-	case modeCommand, modeSearch:
-		label := ":"
-		if m == modeSearch {
-			label = "/"
-		}
-		prompt.SetLabel(label).SetText("")
+	case modeCommand:
+		openCmdline()
+		statusRow.SwitchToPage("status")
+	case modeSearch:
+		prompt.SetLabel("/").SetText("")
 		statusRow.SwitchToPage("prompt")
 		app.SetFocus(prompt)
 	default:
@@ -230,7 +232,10 @@ func onKey(ev *tcell.EventKey) *tcell.EventKey {
 			return nil
 		}
 		return ev
-	case modeCommand, modeSearch:
+	case modeCommand:
+		cmdlineKey(ev)
+		return nil
+	case modeSearch:
 		return ev // the prompt handles Enter and Esc
 	}
 	return normalKey(ev)
@@ -652,8 +657,8 @@ func showHelp() {
   [::b]r[::-] reply   [::b]y[::-] copy text   [::b]Y[::-] copy sender id   [::b]o[::-] open file   [::b]d[::-] download
   [::b]s[::-] show image   [::b]gx[::-] open link   [::b]K[::-] info   [::b]xx[::-] delete for everyone
 
-[#a6e3a1::b]Commands[-::-]
-  [::b]:q[::-] quit   [::b]:read[::-] mark read   [::b]:backlog[::-] older messages   [::b]:search[::-] text in all chats
+[#a6e3a1::b]Commands[-::-] [::d](a menu as you type: tab or ↑↓ choose, enter takes; ↑ the history)[::-]
+  [::b]:chat NAME[::-] open a chat   [::b]:q[::-] quit   [::b]:read[::-] mark read   [::b]:backlog[::-] older messages   [::b]:search[::-] text in all chats
   [::b]:find[::-] text in this chat   [::b]:upload :sendimage :sendvideo :sendaudio[::-] path
   [::b]:sync[::-] fetch missing history   [::b]:log[::-] app messages   [::b]:commands[::-] everything else (groups, reset, logout…)
 `

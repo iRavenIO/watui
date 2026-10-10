@@ -15,7 +15,7 @@ folders to `watui`, so the login and chats carry over.
 > `i` types a message (`Esc` back), `/` searches, `n`/`N` next match, `u`
 > unread chats only, `r` reply, `y` copy, `o`/`d`/`s` open, download, show,
 > `gx` open link, `K` info, `xx` delete for everyone, `S` sort the chat
-> list (recent, unread first, name), `:` commands, `:q` quits, `?` help.
+> list (recent, unread first, name), `:` commands with a menu as you type (`:chat NAME` opens a chat, `:upload` lists files), `:q` quits, `?` help.
 >
 > Chats, unread counts and recent messages are saved in
 > `~/.local/share/watui/store.json`, so they survive a restart. WhatsApp
